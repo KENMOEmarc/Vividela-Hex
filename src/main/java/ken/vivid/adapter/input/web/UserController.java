@@ -13,6 +13,8 @@ import ken.vivid.application.port.input.auth.GetCurrentUserUseCase;
 import ken.vivid.application.port.input.auth.updateUser.UpdateCommand;
 import ken.vivid.application.port.input.auth.updateUser.UpdateUserUseCase;
 import ken.vivid.application.port.input.product.GetProductUseCase;
+import ken.vivid.application.port.input.auth.activation.ActivateUserUseCase;
+import ken.vivid.application.port.input.auth.activation.DeactivateUserUseCase;
 import ken.vivid.domain.entities.User;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -35,6 +37,8 @@ public class UserController {
     private final UpdateUserUseCase updateUserUseCase;
     private final DeleteUserUseCase deleteUserUseCase;
     private final ChangePasswordUseCase changePasswordUseCase;
+    private final ActivateUserUseCase activateUserUseCase;
+    private final DeactivateUserUseCase deactivateUserUseCase;
 
     @GetMapping("/me")
     public ResponseEntity<ApiResponse<UserDto>> getCurrentUser(Authentication authentication) {
@@ -109,6 +113,22 @@ public class UserController {
         deleteUserUseCase.delete(id);
         log.info("User {} deleted successfully by admin={}", id, actingUser.getUserName());
         return ResponseEntity.ok(ApiResponse.success("Utilisateur supprimé"));
+    }
+
+    @PutMapping("/{id}/activate")
+    @PreAuthorize("hasAnyRole('ADMIN')")
+    public ResponseEntity<ApiResponse<UserDto>> activate(@PathVariable Long id) {
+        User activated = activateUserUseCase.activate(id);
+        log.info("User {} activated successfully", id);
+        return ResponseEntity.ok(ApiResponse.success("Utilisateur activé", UserDto.from(activated)));
+    }
+
+    @PutMapping("/{id}/deactivate")
+    @PreAuthorize("hasAnyRole('ADMIN')")
+    public ResponseEntity<ApiResponse<UserDto>> deactivate(@PathVariable Long id) {
+        User deactivated = deactivateUserUseCase.deactivate(id);
+        log.info("User {} deactivated successfully", id);
+        return ResponseEntity.ok(ApiResponse.success("Utilisateur désactivé", UserDto.from(deactivated)));
     }
 
 }
