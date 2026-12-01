@@ -15,6 +15,7 @@ import ken.vivid.domain.exception.DuplicateResourceException;
 import ken.vivid.domain.exception.ResourceNotFoundException;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 
@@ -23,12 +24,14 @@ public class ProductService implements CreateProductUseCase, UpdateProductUseCas
     private final SaveProduct saveProduct;
     private final DeleteProduct deleteProduct;
     private final LoadStock loadStock;
+    private final Clock clock;
 
-    public ProductService(LoadProduct loadProduct, SaveProduct saveProduct, DeleteProduct deleteProduct, LoadStock loadStock) {
+    public ProductService(LoadProduct loadProduct, SaveProduct saveProduct, DeleteProduct deleteProduct, LoadStock loadStock, Clock clock) {
         this.loadProduct = loadProduct;
         this.saveProduct = saveProduct;
         this.deleteProduct = deleteProduct;
         this.loadStock = loadStock;
+        this.clock = clock;
     }
 
 
@@ -38,7 +41,7 @@ public class ProductService implements CreateProductUseCase, UpdateProductUseCas
             throw new DuplicateResourceException("Product with name " + command.name() + " already exists.");
         }
 
-        Instant now = Instant.now();
+        Instant now = clock.instant();
         Product product = Product.createProduct(
                 command.productId(),
                 command.name(),
@@ -82,7 +85,7 @@ public class ProductService implements CreateProductUseCase, UpdateProductUseCas
         target.setName(command.name());
         target.setThresholdValue(command.thresholdValue());
         target.setMeasurementUnit(command.measurementUnit());
-        target.setUpdatedAt(Instant.now());
+        target.setUpdatedAt(clock.instant());
 
         return saveProduct.save(target);
     }

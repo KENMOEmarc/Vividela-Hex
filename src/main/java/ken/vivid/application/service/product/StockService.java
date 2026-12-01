@@ -21,6 +21,7 @@ import ken.vivid.domain.exception.InvalidRequestException;
 import ken.vivid.domain.exception.ResourceNotFoundException;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -33,14 +34,16 @@ public class StockService implements RegisterStockEntryUseCase, ConsumeStockUseC
     private final SaveProductRegistration saveProductRegistration;
     private final SaveStockMovement saveStockMovement;
     private final StockAllocationPolicy stockAllocationPolicy;
+    private final Clock clock;
 
-    public StockService(LoadProduct loadProduct, LoadStock loadStock, SaveStock saveStock, SaveProductRegistration saveProductRegistration, SaveStockMovement saveStockMovement, StockAllocationPolicy stockAllocationPolicy) {
+    public StockService(LoadProduct loadProduct, LoadStock loadStock, SaveStock saveStock, SaveProductRegistration saveProductRegistration, SaveStockMovement saveStockMovement, StockAllocationPolicy stockAllocationPolicy, Clock clock) {
         this.loadProduct = loadProduct;
         this.loadStock = loadStock;
         this.saveStock = saveStock;
         this.saveProductRegistration = saveProductRegistration;
         this.saveStockMovement = saveStockMovement;
         this.stockAllocationPolicy = stockAllocationPolicy;
+        this.clock = clock;
     }
 
     @Override
@@ -52,7 +55,7 @@ public class StockService implements RegisterStockEntryUseCase, ConsumeStockUseC
         Product product = loadProduct.loadById(command.productId())
                 .orElseThrow(() -> new ResourceNotFoundException("Product not found : " + command.productId()));
 
-        Instant now = Instant.now();
+        Instant now = clock.instant();
 
         Stock newLot = Stock.createStock(
                 null,
@@ -109,7 +112,7 @@ public class StockService implements RegisterStockEntryUseCase, ConsumeStockUseC
         List<Stock> availableStocks = loadStock.loadAvailableByProductOrderedByExpiration(command.productId());
         List<StockAllocationPolicy.Allocation> allocations = stockAllocationPolicy.allocate(availableStocks, command.quantity());
 
-        Instant now = Instant.now();
+        Instant now = clock.instant();
         String notes = appendReference(command.notes(), "Consumption for product " + command.productId());
 
         for (StockAllocationPolicy.Allocation allocation : allocations) {
@@ -147,7 +150,7 @@ public class StockService implements RegisterStockEntryUseCase, ConsumeStockUseC
             return;
         }
 
-        Instant now = Instant.now();
+        Instant now = clock.instant();
         stock.setQuantity(command.newStockLevel());
         stock.setUpdatedAt(now);
         saveStock.save(stock);

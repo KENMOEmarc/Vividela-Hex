@@ -27,6 +27,8 @@ import ken.vivid.application.service.order.OrderService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import java.time.Clock;
+
 @Configuration
 public class AppConfig {
 
@@ -54,11 +56,17 @@ public class AppConfig {
     }
 
     @Bean
+    public Clock clock() {
+        return Clock.systemUTC();
+    }
+
+    @Bean
     public ProductService productService(LoadProduct loadProduct,
                                          SaveProduct saveProduct,
                                          DeleteProduct deleteProduct,
-                                         LoadStock loadStock) {
-        return new ProductService(loadProduct, saveProduct, deleteProduct, loadStock);
+                                         LoadStock loadStock,
+                                         Clock clock) {
+        return new ProductService(loadProduct, saveProduct, deleteProduct, loadStock, clock);
     }
 
     @Bean
@@ -67,20 +75,21 @@ public class AppConfig {
                                      SaveStock saveStock,
                                      SaveProductRegistration saveProductRegistration,
                                      SaveStockMovement saveStockMovement,
-                                     StockAllocationPolicy stockAllocationPolicy) {
+                                     StockAllocationPolicy stockAllocationPolicy,
+                                     Clock clock) {
         return new StockService(loadProduct, loadStock, saveStock, saveProductRegistration,
-                saveStockMovement, stockAllocationPolicy);
+                saveStockMovement, stockAllocationPolicy, clock);
     }
 
     @Bean
-    public OrderService orderService(LoadOrder loadOrder, SaveOrder saveOrder, DeleteOrder deleteOrder) {
-        return new OrderService(loadOrder, saveOrder, deleteOrder);
+    public OrderService orderService(LoadOrder loadOrder, SaveOrder saveOrder, DeleteOrder deleteOrder, Clock clock) {
+        return new OrderService(loadOrder, saveOrder, deleteOrder, clock);
     }
 
     @Bean
     public PaymentService paymentService(LoadPayment loadPayment, SavePayment savePayment,
-                                         LoadOrder loadOrder, SaveOrder saveOrder) {
-        return new PaymentService(loadPayment, savePayment, loadOrder, saveOrder);
+                                         LoadOrder loadOrder, SaveOrder saveOrder, Clock clock) {
+        return new PaymentService(loadPayment, savePayment, loadOrder, saveOrder, clock);
     }
 
     @Bean

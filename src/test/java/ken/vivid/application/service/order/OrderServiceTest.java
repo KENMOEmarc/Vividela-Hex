@@ -17,11 +17,14 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 
@@ -44,6 +47,9 @@ class OrderServiceTest {
     @Mock
     private DeleteOrder deleteOrder;
 
+    @Spy
+    private Clock clock = Clock.fixed(Instant.parse("2025-01-01T10:00:00Z"), ZoneOffset.UTC);
+
     @InjectMocks
     private OrderService orderService;
 
@@ -57,15 +63,15 @@ class OrderServiceTest {
             given(saveOrder.save(any(Order.class))).willAnswer(invocation -> invocation.getArgument(0));
 
             Order created = orderService.create(new CreateOrderCommand(
-                    7L, LocalDate.now().plusDays(3), "Rush", null, null));
+                    7L, LocalDate.now(clock).plusDays(3), "Rush", null, null));
 
             ArgumentCaptor<Order> captor = ArgumentCaptor.forClass(Order.class);
             verify(saveOrder).save(captor.capture());
             Order saved = captor.getValue();
             assertThat(created).isSameAs(saved);
             assertThat(saved.getClientId()).isEqualTo(7L);
-            assertThat(saved.getOrderDate()).isEqualTo(LocalDate.now());
-            assertThat(saved.getExpectedDeliveryDate()).isEqualTo(LocalDate.now().plusDays(3));
+            assertThat(saved.getOrderDate()).isEqualTo(LocalDate.now(clock));
+            assertThat(saved.getExpectedDeliveryDate()).isEqualTo(LocalDate.now(clock).plusDays(3));
             assertThat(saved.getStatus()).isEqualTo(MovementType.OrderStatus.RECEIVED);
             assertThat(saved.getPaymentStatus()).isEqualTo(PaymentStatus.PENDING);
             assertThat(saved.getNotes()).isEqualTo("Rush");

@@ -17,6 +17,7 @@ import ken.vivid.domain.entities.payment.Payment;
 import ken.vivid.domain.entities.payment.PaymentStatus;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.EnumSet;
 import java.util.List;
@@ -50,8 +51,10 @@ public class PaymentService implements RecordPaymentUseCase, ConfirmPaymentUseCa
     private final SavePayment savePayment;
     private final LoadOrder loadOrder;
     private final SaveOrder saveOrder;
+    private final Clock clock;
 
-    public PaymentService(LoadPayment loadPayment, SavePayment savePayment, LoadOrder loadOrder, SaveOrder saveOrder) {
+    public PaymentService(LoadPayment loadPayment, SavePayment savePayment, LoadOrder loadOrder, SaveOrder saveOrder, Clock clock) {
+        this.clock = clock;
         this.loadPayment = loadPayment;
         this.savePayment = savePayment;
         this.loadOrder = loadOrder;
@@ -94,7 +97,7 @@ public class PaymentService implements RecordPaymentUseCase, ConfirmPaymentUseCa
 
         Payment payment = Payment.create(order.getId(), command.orderId(),command.paymentMethod(), command.amount(),
                 command.payerPhone(), command.transactionReference(), PaymentStatus.PENDING,
-                Instant.now(), command.actingUserId(), Instant.now(), Instant.now());
+                clock.instant(), command.actingUserId(), clock.instant(), clock.instant());
 
         return savePayment.save(payment);
     }
@@ -164,7 +167,7 @@ public class PaymentService implements RecordPaymentUseCase, ConfirmPaymentUseCa
                 : PaymentStatus.PENDING;
 
         if (newStatus != order.getPaymentStatus()) {
-            order.updatePaymentStatus(newStatus, Instant.now());
+            order.updatePaymentStatus(newStatus, clock.instant());
             saveOrder.save(order);
         }
     }
