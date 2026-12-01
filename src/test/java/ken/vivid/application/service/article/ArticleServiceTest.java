@@ -241,6 +241,212 @@ class ArticleServiceTest {
         }
     }
 
+    @Nested
+    @DisplayName("Update")
+    class Update {
+
+        @Test
+        @DisplayName("updates the descriptive details and saves the article")
+        void updateShouldChangeDetails() {
+            Article article = anArticle().withId(1L).build();
+            given(loadArticle.loadById(1L)).willReturn(Optional.of(article));
+            given(saveArticle.save(article)).willReturn(article);
+
+            Article updated = articleService.update(new UpdateArticleCommand(1L, "L", "SILK", "Red", "Stain"));
+
+            assertThat(updated.getSize()).isEqualTo("L");
+            assertThat(updated.getFabric()).isEqualTo("SILK");
+            assertThat(updated.getColor()).isEqualTo("Red");
+            assertThat(updated.getDistinction()).isEqualTo("Stain");
+        }
+
+        @Test
+        @DisplayName("refuses to modify a COMPLETED article")
+        void updateShouldRejectCompletedArticle() {
+            given(loadArticle.loadById(1L)).willReturn(Optional.of(
+                    anArticle().withId(1L).withStatus(ArticleStatus.COMPLETED).build()));
+
+            assertThatThrownBy(() -> articleService.update(new UpdateArticleCommand(1L, "L", null, null, null)))
+                    .isInstanceOf(InvalidStateTransitionException.class);
+
+            verifyNoInteractions(saveArticle);
+        }
+
+        @Test
+        @DisplayName("rejects details longer than the column size")
+        void updateShouldRejectTooLongFabric() {
+            given(loadArticle.loadById(1L)).willReturn(Optional.of(anArticle().withId(1L).build()));
+
+            assertThatThrownBy(() -> articleService.update(new UpdateArticleCommand(1L, null,
+                    "X".repeat(Article.FABRIC_MAX_LENGTH + 1), null, null)))
+                    .isInstanceOf(InvalidRequestException.class);
+
+            verifyNoInteractions(saveArticle);
+        }
+    }
+
+    @Nested
+    @DisplayName("Change status")
+    class ChangeStatus {
+
+        @Test
+        @DisplayName("moves the article forward and saves it")
+        void changeStatusShouldMoveForward() {
+            Article article = anArticle().withId(1L).build();
+            given(loadArticle.loadById(1L)).willReturn(Optional.of(article));
+            given(saveArticle.save(article)).willReturn(article);
+
+            Article changed = articleService.changeStatus(new ChangeArticleStatusCommand(1L, ArticleStatus.WASHING));
+
+            assertThat(changed.getStatus()).isEqualTo(ArticleStatus.WASHING);
+        }
+
+        @Test
+        @DisplayName("rejects a backward transition without saving")
+        void changeStatusShouldRejectBackwardTransition() {
+            given(loadArticle.loadById(1L)).willReturn(Optional.of(
+                    anArticle().withId(1L).withStatus(ArticleStatus.IRONING).build()));
+
+            assertThatThrownBy(() -> articleService.changeStatus(new ChangeArticleStatusCommand(1L, ArticleStatus.WASHING)))
+                    .isInstanceOf(InvalidStateTransitionException.class);
+
+            verifyNoInteractions(saveArticle);
+        }
+    }
+
+    @Nested
+    @DisplayName("Add service")
+    class AddService {
+
+        @Test
+        @DisplayName("adds a service priced from the active list while PENDING")
+        void addServiceShouldPriceAndSave() {
+            Article article = anArticle().withId(1L).build();
+            given(loadArticle.loadById(1L)).willReturn(Optional.of(article));
+            given(loadServicePrice.loadActivePrice(ClothingType.SHIRT, ServiceType.IRON))
+                    .willReturn(Optional.of(new BigDecimal("300")));
+            given(saveArticle.save(article)).willReturn(article);
+
+            Article result = articleService.addService(1L, ServiceType.IRON);
+
+            assertThat(result.getServices()).contains(applied(ServiceType.IRON, "300"));
+        }
+
+        @Test
+        @DisplayName("refuses to add a service once the article has left PENDING")
+        void addServiceShouldRejectNonPending() {
+            given(loadArticle.loadById(1L)).willReturn(Optional.of(
+                    anArticle().withId(1L).withStatus(ArticleStatus.WASHING).build()));
+
+            assertThatThrownBy(() -> articleService.addService(1L, ServiceType.IRON))
+                    .isInstanceOf(InvalidStateTransitionException.class);
+
+            verifyNoInteractions(saveArticle);
+        }
+
+        @Test
+        @DisplayName("refuses a service already applied")
+        void addServiceShouldRejectDuplicate() {
+            given(loadArticle.loadById(1L)).willReturn(Optional.of(anArticle().withId(1L).build()));
+
+            assertThatThrownBy(() -> articleService.addService(1L, ServiceType.WASH))
+                    .isInstanceOf(DuplicateResourceException.class);
+
+            verifyNoInteractions(saveArticle);
+        }
+
+        @Test
+        @DisplayName("fails when the service has no active price")
+        void addServiceShouldFailWithoutActivePrice() {
+            given(loadArticle.loadById(1L)).willReturn(Optional.of(anArticle().withId(1L).build()));
+            given(loadServicePrice.loadActivePrice(ClothingType.SHIRT, ServiceType.IRON)).willReturn(Optional.empty());
+
+            assertThatThrownBy(() -> articleService.addService(1L, ServiceType.IRON))
+                    .isInstanceOf(ResourceNotFoundException.class);
+
+            verifyNoInteractions(saveArticle);
+        }
+    }
+
+    @Nested
+    @DisplayName("Delete service")
+    class DeleteService {
+
+        @Test
+        @DisplayName("removes a service while another remains")
+        void deleteServiceShouldRemoveAndSave() {
+            Article article = anArticle().withId(1L)
+                    .withServices(new ArrayList<>(List.of(
+                            applied(ServiceType.WASH, "500"), applied(ServiceType.IRON, "300"))))
+                    .build();
+            given(loadArticle.loadById(1L)).willReturn(Optional.of(article));
+            given(saveArticle.save(article)).willReturn(article);
+
+            Article result = articleService.deleteService(1L, ServiceType.IRON);
+
+            assertThat(result.hasService(ServiceType.IRON)).isFalse();
+            assertThat(result.hasService(ServiceType.WASH)).isTrue();
+        }
+
+        @Test
+        @DisplayName("refuses to remove the last service")
+        void deleteServiceShouldKeepOneService() {
+            given(loadArticle.loadById(1L)).willReturn(Optional.of(anArticle().withId(1L).build()));
+
+            assertThatThrownBy(() -> articleService.deleteService(1L, ServiceType.WASH))
+                    .isInstanceOf(InvalidRequestException.class);
+
+            verifyNoInteractions(saveArticle);
+        }
+
+        @Test
+        @DisplayName("fails when the service is not applied")
+        void deleteServiceShouldFailWhenNotApplied() {
+            given(loadArticle.loadById(1L)).willReturn(Optional.of(anArticle().withId(1L).build()));
+
+            assertThatThrownBy(() -> articleService.deleteService(1L, ServiceType.IRON))
+                    .isInstanceOf(ResourceNotFoundException.class);
+        }
+
+        @Test
+        @DisplayName("refuses to change services once the article has left PENDING")
+        void deleteServiceShouldRejectNonPending() {
+            given(loadArticle.loadById(1L)).willReturn(Optional.of(
+                    anArticle().withId(1L).withStatus(ArticleStatus.PACKED).build()));
+
+            assertThatThrownBy(() -> articleService.deleteService(1L, ServiceType.WASH))
+                    .isInstanceOf(InvalidStateTransitionException.class);
+
+            verifyNoInteractions(saveArticle);
+        }
+    }
+
+    @Nested
+    @DisplayName("Delete")
+    class Delete {
+
+        @Test
+        @DisplayName("deletes an existing article")
+        void deleteShouldDeleteExistingArticle() {
+            given(loadArticle.loadById(1L)).willReturn(Optional.of(anArticle().withId(1L).build()));
+
+            articleService.delete(1L);
+
+            verify(deleteArticle).delete(1L);
+        }
+
+        @Test
+        @DisplayName("fails when the article does not exist")
+        void deleteShouldFailWhenMissing() {
+            given(loadArticle.loadById(404L)).willReturn(Optional.empty());
+
+            assertThatThrownBy(() -> articleService.delete(404L))
+                    .isInstanceOf(ResourceNotFoundException.class);
+
+            verifyNoInteractions(deleteArticle);
+        }
+    }
+
     private Order anOrder(MovementType.OrderStatus status) {
         Instant now = Instant.now();
         return Order.create(10L, 7L, LocalDate.now(), null, null, status, PaymentStatus.PENDING,
