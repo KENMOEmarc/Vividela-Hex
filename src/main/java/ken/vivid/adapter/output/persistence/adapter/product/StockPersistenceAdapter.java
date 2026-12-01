@@ -81,6 +81,7 @@ public class StockPersistenceAdapter implements LoadStock, SaveStock {
                 .unitPrice(stock.getUnitPrice())
                 .entryDate(toLocalDate(stock.getEntryDate()))
                 .expirationDate(toLocalDate(stock.getExpirationDate()))
+                .createdAt(stock.getCreatedAt())
                 .updatedAt(stock.getUpdatedAt())
                 .build();
     }

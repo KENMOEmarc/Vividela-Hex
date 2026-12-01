@@ -62,17 +62,19 @@ public class StockService implements RegisterStockEntryUseCase, ConsumeStockUseC
                 command.quantity(),
                 now,
                 command.entryDate() == null ? now : command.entryDate(),
-                command.unitPrice(),
+                command.unitPrice() == null ? BigDecimal.ZERO : command.unitPrice(),
                 command.expirationDate() == null ? null : command.expirationDate().atStartOfDay(ZoneOffset.UTC).toInstant()
         );
 
         Stock savedLot = saveStock.save(newLot);
 
+        String registrationNotes = command.notes() == null || command.notes().isBlank() ? "Stock entry" : command.notes();
         ProductRegistration registration = ProductRegistration.createProductRegistration(
                 product.getId(),
+                command.employeeUserId(),
                 command.quantity(),
                 command.registrationType(),
-                command.notes() == null || command.notes().isBlank() ? "Stock entry" : command.notes(),
+                registrationNotes,
                 command.entryDate()== null ? now : command.entryDate()
         );
         saveProductRegistration.save(registration);
@@ -82,7 +84,7 @@ public class StockService implements RegisterStockEntryUseCase, ConsumeStockUseC
                 command.employeeUserId(),
                 command.quantity(),
                 MovementType.RESTOCK,
-                command.notes(),
+                registrationNotes,
                 now
         );
         saveStockMovement.save(movement);
