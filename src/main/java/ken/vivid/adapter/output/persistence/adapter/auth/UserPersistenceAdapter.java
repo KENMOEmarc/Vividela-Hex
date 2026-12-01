@@ -85,7 +85,7 @@ public class UserPersistenceAdapter implements LoadUser, SaveUser, DeleteUser {
     }
 
     private User toDomain(UserJpaEntity entity) {
-        return User.createUser(
+        return User.restoreUser(
                 entity.getId(),
                 entity.getRole(),
                 entity.getFirstName(),
@@ -93,7 +93,9 @@ public class UserPersistenceAdapter implements LoadUser, SaveUser, DeleteUser {
                 entity.getUserName(),
                 entity.getPhone(),
                 entity.getEmail(),
-                entity.getHashedPassword()
+                entity.getHashedPassword(),
+                entity.isEnabled(),
+                entity.getLoyaltyPoints()
         );
     }
 
