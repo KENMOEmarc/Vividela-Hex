@@ -39,8 +39,8 @@ public class PaymentPersistenceAdapter implements LoadPayment, SavePayment {
     }
 
     @Override
-    public Optional<PaymentJpaEntity> loadByTransactionReference(String transactionReference) {
-        return paymentRepository.findByTransactionReference(transactionReference);
+    public Optional<Payment> loadByTransactionReference(String transactionReference) {
+        return paymentRepository.findByTransactionReference(transactionReference).map(this::toDomain);
     }
 
     @Override

@@ -4,7 +4,6 @@ import ken.vivid.domain.exception.DuplicateResourceException;
 import ken.vivid.domain.exception.InvalidRequestException;
 import ken.vivid.domain.exception.InvalidStateTransitionException;
 import ken.vivid.domain.exception.ResourceNotFoundException;
-import ken.vivid.adapter.output.persistence.jpaEntities.order.PaymentJpaEntity;
 import ken.vivid.application.port.input.payment.recordPayment.RecordPaymentCommand;
 import ken.vivid.application.port.output.order.LoadOrder;
 import ken.vivid.application.port.output.order.SaveOrder;
@@ -101,7 +100,7 @@ class PaymentServiceTest {
             given(loadOrder.loadOrderById(1L))
                     .willReturn(Optional.of(anOrder(1L, MovementType.OrderStatus.RECEIVED, PaymentStatus.PENDING)));
             given(loadPayment.loadByTransactionReference("duplicate"))
-                    .willReturn(Optional.of(PaymentJpaEntity.builder().id(22L).build()));
+                    .willReturn(Optional.of(aPayment(22L, 1L, PaymentStatus.PENDING)));
 
             assertThatThrownBy(() -> paymentService.record(command(BigDecimal.TEN, "duplicate")))
                     .isInstanceOf(DuplicateResourceException.class)
