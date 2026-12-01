@@ -53,7 +53,6 @@ public class ProductController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<ApiResponse<ProductDto>> create(@Valid @RequestBody CreateProductRequest request) {
         log.info("Create product request received for name={}", request.getName());
         ProductDto product = ProductDto.from(createProductUseCase.create(new CreateProductCommand(
@@ -67,7 +66,6 @@ public class ProductController {
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<ApiResponse<ProductDto>> update(@PathVariable Long id,
                                                           @Valid @RequestBody UpdateProductRequest request) {
         log.info("Update product request received for id={}", id);
