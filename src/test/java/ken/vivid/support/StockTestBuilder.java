@@ -87,7 +87,7 @@ public final class StockTestBuilder {
     }
 
     public Stock build() {
-        Stock stock = Stock.createStock(id, productId, quantity, updatedAt, entryDate, unitPrice, expirationDate);
+        Stock stock = Stock.restoreStock(id, productId, quantity, updatedAt, entryDate, unitPrice, expirationDate, updatedAt);
         if (withoutExpirationDate) {
             forceFieldToNull(stock, "expirationDate");
         }

@@ -24,7 +24,7 @@ public class ProductRegistrationPersistenceAdapter implements SaveProductRegistr
     }
 
     private ProductRegistration toDomain(ProductRegistrationJpaEntity entity) {
-        return ProductRegistration.createProductRegistration(
+        return ProductRegistration.restoreProductRegistration(
                 entity.getId(),
                 entity.getProductId(),
                 entity.getQuantity(),

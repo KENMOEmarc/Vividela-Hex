@@ -25,12 +25,21 @@ public class StockMovement {
         this.movementDate = movementDate;
     }
 
-    public static StockMovement createStockMovement(Long id, Long stockId, Long userId, BigDecimal quantity,
+    public static StockMovement createStockMovement(Long stockId, Long userId, BigDecimal quantity,
                                                     MovementType movementType, String notes, Instant movementDate) {
+        return build(null, stockId, userId, quantity, movementType, notes, movementDate);
+    }
 
+    public static StockMovement restoreStockMovement(Long id, Long stockId, Long userId, BigDecimal quantity,
+                                                     MovementType movementType, String notes, Instant movementDate) {
         if (id == null) {
             throw new IllegalArgumentException("ID cannot be null");
         }
+        return build(id, stockId, userId, quantity, movementType, notes, movementDate);
+    }
+
+    private static StockMovement build(Long id, Long stockId, Long userId, BigDecimal quantity,
+                                       MovementType movementType, String notes, Instant movementDate) {
         if (stockId == null) {
             throw new IllegalArgumentException("Stock ID cannot be null");
         }

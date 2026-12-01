@@ -8,5 +8,4 @@ import java.util.List;
 public interface OrderJpaRepository extends JpaRepository<OrderJpaEntity, Long> {
     List<OrderJpaEntity> findByClientIdOrderByOrderDateDesc(Long clientId);
 
-    List<Order> findByClientId(Long clientId);
 }

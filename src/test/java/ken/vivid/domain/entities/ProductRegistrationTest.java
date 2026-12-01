@@ -23,12 +23,12 @@ class ProductRegistrationTest {
     private static final Instant NOW = Instant.now().minusSeconds(5);
 
     @Test
-    @DisplayName("Creates a valid registration")
-    void createProductRegistrationShouldBuildAValidRegistration() {
+    @DisplayName("Creates a new registration without identifier")
+    void createProductRegistrationShouldBuildAValidRegistrationWithoutId() {
         ProductRegistration registration = ProductRegistration.createProductRegistration(
-                1L, 42L, new BigDecimal("20"), RegistrationType.IN, "Supplier delivery", NOW);
+                42L, new BigDecimal("20"), RegistrationType.IN, "Supplier delivery", NOW);
 
-        assertThat(registration.getId()).isEqualTo(1L);
+        assertThat(registration.getId()).isNull();
         assertThat(registration.getProductId()).isEqualTo(42L);
         assertThat(registration.getQuantity()).isEqualByComparingTo("20");
         assertThat(registration.getRegistrationType()).isEqualTo(RegistrationType.IN);
@@ -37,9 +37,18 @@ class ProductRegistrationTest {
     }
 
     @Test
-    @DisplayName("Rejects a null identifier")
-    void createProductRegistrationShouldRejectNullId() {
-        assertThatThrownBy(() -> ProductRegistration.createProductRegistration(null, 42L,
+    @DisplayName("Restores a persisted registration with its identifier")
+    void restoreProductRegistrationShouldKeepIdentifier() {
+        ProductRegistration registration = ProductRegistration.restoreProductRegistration(
+                1L, 42L, new BigDecimal("20"), RegistrationType.IN, "Supplier delivery", NOW);
+
+        assertThat(registration.getId()).isEqualTo(1L);
+    }
+
+    @Test
+    @DisplayName("Rejects a null identifier when restoring")
+    void restoreProductRegistrationShouldRejectNullId() {
+        assertThatThrownBy(() -> ProductRegistration.restoreProductRegistration(null, 42L,
                 BigDecimal.ONE, RegistrationType.IN, "note", NOW))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("ID cannot be null");
@@ -48,7 +57,7 @@ class ProductRegistrationTest {
     @Test
     @DisplayName("Rejects a null product identifier")
     void createProductRegistrationShouldRejectNullProductId() {
-        assertThatThrownBy(() -> ProductRegistration.createProductRegistration(1L, null,
+        assertThatThrownBy(() -> ProductRegistration.createProductRegistration(null,
                 BigDecimal.ONE, RegistrationType.IN, "note", NOW))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Product ID");
@@ -57,12 +66,12 @@ class ProductRegistrationTest {
     @Test
     @DisplayName("Rejects a null or negative quantity as reference value")
     void createProductRegistrationShouldRejectNullOrNegativeQuantity() {
-        assertThatThrownBy(() -> ProductRegistration.createProductRegistration(1L, 42L,
+        assertThatThrownBy(() -> ProductRegistration.createProductRegistration(42L,
                 null, RegistrationType.IN, "note", NOW))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Quantity");
 
-        assertThatThrownBy(() -> ProductRegistration.createProductRegistration(1L, 42L,
+        assertThatThrownBy(() -> ProductRegistration.createProductRegistration(42L,
                 new BigDecimal("-5"), RegistrationType.IN, "note", NOW))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Quantity");
@@ -71,7 +80,7 @@ class ProductRegistrationTest {
     @Test
     @DisplayName("Rejects a null registration type")
     void createProductRegistrationShouldRejectNullRegistrationType() {
-        assertThatThrownBy(() -> ProductRegistration.createProductRegistration(1L, 42L,
+        assertThatThrownBy(() -> ProductRegistration.createProductRegistration(42L,
                 BigDecimal.ONE, null, "note", NOW))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Registration type");
@@ -82,7 +91,7 @@ class ProductRegistrationTest {
     @ValueSource(strings = {"", "   "})
     @DisplayName("Rejects a null or blank note")
     void createProductRegistrationShouldRejectBlankNotes(String invalidNote) {
-        assertThatThrownBy(() -> ProductRegistration.createProductRegistration(1L, 42L,
+        assertThatThrownBy(() -> ProductRegistration.createProductRegistration(42L,
                 BigDecimal.ONE, RegistrationType.ADJUSTMENT, invalidNote, NOW))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Notes");
@@ -91,12 +100,12 @@ class ProductRegistrationTest {
     @Test
     @DisplayName("Rejects a null or future registration date")
     void createProductRegistrationShouldRejectNullOrFutureRegisteredAt() {
-        assertThatThrownBy(() -> ProductRegistration.createProductRegistration(1L, 42L,
+        assertThatThrownBy(() -> ProductRegistration.createProductRegistration(42L,
                 BigDecimal.ONE, RegistrationType.IN, "note", null))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Registered at");
 
-        assertThatThrownBy(() -> ProductRegistration.createProductRegistration(1L, 42L,
+        assertThatThrownBy(() -> ProductRegistration.createProductRegistration(42L,
                 BigDecimal.ONE, RegistrationType.IN, "note", Instant.now().plusSeconds(3600)))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Registered at");

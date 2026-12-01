@@ -23,12 +23,21 @@ public class ProductRegistration {
         this.registeredAt = registeredAt;
     }
 
-    public static ProductRegistration createProductRegistration(Long id, Long productId, BigDecimal quantity,
+    public static ProductRegistration createProductRegistration(Long productId, BigDecimal quantity,
                                                                 RegistrationType registrationType, String notes, Instant registeredAt) {
+        return build(null, productId, quantity, registrationType, notes, registeredAt);
+    }
 
+    public static ProductRegistration restoreProductRegistration(Long id, Long productId, BigDecimal quantity,
+                                                                 RegistrationType registrationType, String notes, Instant registeredAt) {
         if (id == null) {
             throw new IllegalArgumentException("ID cannot be null");
         }
+        return build(id, productId, quantity, registrationType, notes, registeredAt);
+    }
+
+    private static ProductRegistration build(Long id, Long productId, BigDecimal quantity,
+                                             RegistrationType registrationType, String notes, Instant registeredAt) {
         if (productId == null) {
             throw new IllegalArgumentException("Product ID cannot be null");
         }

@@ -58,7 +58,6 @@ public class StockService implements RegisterStockEntryUseCase, ConsumeStockUseC
         Instant now = clock.instant();
 
         Stock newLot = Stock.createStock(
-                null,
                 product.getId(),
                 command.quantity(),
                 now,
@@ -70,7 +69,6 @@ public class StockService implements RegisterStockEntryUseCase, ConsumeStockUseC
         Stock savedLot = saveStock.save(newLot);
 
         ProductRegistration registration = ProductRegistration.createProductRegistration(
-                null,
                 product.getId(),
                 command.quantity(),
                 command.registrationType(),
@@ -80,7 +78,6 @@ public class StockService implements RegisterStockEntryUseCase, ConsumeStockUseC
         saveProductRegistration.save(registration);
 
         StockMovement movement = StockMovement.createStockMovement(
-                null,
                 savedLot.getId(),
                 command.employeeUserId(),
                 command.quantity(),
@@ -122,7 +119,6 @@ public class StockService implements RegisterStockEntryUseCase, ConsumeStockUseC
             saveStock.save(lot);
 
             StockMovement movement = StockMovement.createStockMovement(
-                    null,
                     lot.getId(),
                     command.actingUserId(),
                     allocation.quantityToConsume(),
@@ -156,7 +152,6 @@ public class StockService implements RegisterStockEntryUseCase, ConsumeStockUseC
         saveStock.save(stock);
 
         StockMovement movement = StockMovement.createStockMovement(
-                null,
                 stock.getId(),
                 command.actingUserId(),
                 delta.abs(),

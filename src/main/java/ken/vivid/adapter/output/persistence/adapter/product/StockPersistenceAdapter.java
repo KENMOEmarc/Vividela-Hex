@@ -61,14 +61,15 @@ public class StockPersistenceAdapter implements LoadStock, SaveStock {
     }
 
     private Stock toDomain(StockJpaEntity entity) {
-        return Stock.createStock(
+        return Stock.restoreStock(
                 entity.getId(),
                 entity.getProductId(),
                 entity.getCurrentQuantity(),
                 entity.getUpdatedAt(),
                 toInstant(entity.getEntryDate()),
                 entity.getUnitPrice(),
-                toInstant(entity.getExpirationDate())
+                toInstant(entity.getExpirationDate()),
+                entity.getCreatedAt()
         );
     }
 

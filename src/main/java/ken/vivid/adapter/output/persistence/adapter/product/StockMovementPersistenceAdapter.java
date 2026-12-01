@@ -24,7 +24,7 @@ public class StockMovementPersistenceAdapter implements SaveStockMovement {
     }
 
     private StockMovement toDomain(StockMovementJpaEntity entity) {
-        return StockMovement.createStockMovement(
+        return StockMovement.restoreStockMovement(
                 entity.getId(),
                 entity.getStockId(),
                 entity.getUserId(),
