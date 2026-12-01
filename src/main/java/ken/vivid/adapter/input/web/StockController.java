@@ -31,6 +31,7 @@ import lombok.extern.slf4j.Slf4j;
 @RestController
 @RequestMapping("/stock")
 @RequiredArgsConstructor
+@PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'EMPLOYEE')")
 public class StockController {
 
     private final RegisterStockEntryUseCase registerStockEntryUseCase;
@@ -84,7 +85,6 @@ public class StockController {
     }
 
     @PostMapping("/batches")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<ApiResponse<StockDto>> createBatch(@Valid @RequestBody RegisterStockRequest request,
                                                              Authentication authentication) {
         User actingUser = getCurrentUserUseCase.getCurrentUser(authentication.getName());
@@ -104,7 +104,6 @@ public class StockController {
     }
 
     @PutMapping("/batches/{batchId}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<ApiResponse<StockDto>> updateBatch(@PathVariable Long batchId,
                                                              @Valid @RequestBody AdjustStockRequest request,
                                                              Authentication authentication) {
@@ -122,7 +121,6 @@ public class StockController {
     }
 
     @PostMapping("/consume")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'EMPLOYEE')")
     public ResponseEntity<ApiResponse<Void>> consume(@Valid @RequestBody ConsumeStockRequest request,
                                                      Authentication authentication) {
         User actingUser = getCurrentUserUseCase.getCurrentUser(authentication.getName());

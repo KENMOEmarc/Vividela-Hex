@@ -25,6 +25,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/products")
 @RequiredArgsConstructor
+@PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'EMPLOYEE')")
 public class ProductController {
 
     private final CreateProductUseCase createProductUseCase;
