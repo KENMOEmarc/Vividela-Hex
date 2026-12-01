@@ -8,5 +8,6 @@ public record StoreCommand(Long id, String firstName,
                            String email,
                            String phone,
                            String rawPassword,
+                           String confirmPassword,
                            Role role){
 }

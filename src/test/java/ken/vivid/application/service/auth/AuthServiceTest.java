@@ -247,7 +247,7 @@ class AuthServiceTest {
 
         private StoreCommand registrationCommand(Role role) {
             return new StoreCommand(1L, "Marc", "KENMOE", "ken47",
-                    "marc@vividela.cm", "690000000", "plainPassword", role);
+                    "marc@vividela.cm", "690000000", "plainPassword", "plainPassword", role);
         }
     }
 }

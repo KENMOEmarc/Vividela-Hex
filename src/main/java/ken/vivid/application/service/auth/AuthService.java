@@ -7,6 +7,7 @@ import ken.vivid.application.port.input.auth.LogoutUseCase;
 import ken.vivid.application.port.input.auth.saveUser.RegisterUseCase;
 import ken.vivid.application.port.input.auth.saveUser.StoreCommand;
 import ken.vivid.domain.exception.auth.InvalidCredentialsException;
+import ken.vivid.domain.exception.auth.PasswordMismatchException;
 import ken.vivid.domain.exception.auth.UserAlreadyExistsException;
 import ken.vivid.application.port.output.auth.*;
 import ken.vivid.domain.entities.AuthResult;
@@ -60,11 +61,9 @@ public class AuthService implements LoginUseCase,
     }
 
     @Override
-    public AuthResult register(StoreCommand storeCommand) {
-
-        if (loadUser.existsByEmail(storeCommand.email())) {
-            throw new UserAlreadyExistsException("An account already exists with this email : " + storeCommand.email());
-        }
+    public AuthResult register(StoreCommand input) {
+        StoreCommand storeCommand = normalize(input);
+        ensureRegistrationAllowed(storeCommand);
 
         User newUser = User.createUser(
                 storeCommand.id(),
@@ -83,11 +82,9 @@ public class AuthService implements LoginUseCase,
     }
 
     @Override
-    public User store(StoreCommand storeCommand) {
-
-        if (loadUser.existsByEmail(storeCommand.email())) {
-            throw new UserAlreadyExistsException("An account already exits with this emain : " + storeCommand.email());
-        }
+    public User store(StoreCommand input) {
+        StoreCommand storeCommand = normalize(input);
+        ensureRegistrationAllowed(storeCommand);
 
         User newUser = User.createUser(
                 storeCommand.id(),
@@ -101,5 +98,23 @@ public class AuthService implements LoginUseCase,
         );
 
         return saveUser.save(newUser);
+    }
+
+    private StoreCommand normalize(StoreCommand input) {
+        return new StoreCommand(input.id(), input.firstName(), input.lastName(),
+                input.userName().trim(), input.email().trim().toLowerCase(),
+                input.phone(), input.rawPassword(), input.confirmPassword(), input.role());
+    }
+
+    private void ensureRegistrationAllowed(StoreCommand storeCommand) {
+        if (!storeCommand.rawPassword().equals(storeCommand.confirmPassword())) {
+            throw new PasswordMismatchException("Password and confirmation do not match");
+        }
+        if (loadUser.existsByEmail(storeCommand.email())) {
+            throw new UserAlreadyExistsException("An account already exists with this email : " + storeCommand.email());
+        }
+        if (loadUser.existsByUserName(storeCommand.userName())) {
+            throw new UserAlreadyExistsException("An account already exists with this username : " + storeCommand.userName());
+        }
     }
 }

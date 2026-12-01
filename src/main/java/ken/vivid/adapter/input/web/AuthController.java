@@ -53,6 +53,7 @@ public class AuthController {
                 request.getEmail(),
                 request.getPhone(),
                 request.getPassword(),
+                request.getConfirmPassword(),
                 Role.CUSTOMER
         ));
         log.info("Registration successful for email={}", request.getEmail());
@@ -72,6 +73,7 @@ public class AuthController {
                 request.getEmail(),
                 request.getPhone(),
                 request.getPassword(),
+                request.getConfirmPassword(),
                 parseRole(request.getRole())
         ));
         log.info("Managed account created for email={} by principal={}", user.getEmail(), authentication.getName());
@@ -80,7 +82,10 @@ public class AuthController {
 
     @PostMapping("/logout")
     public ResponseEntity<ApiResponse<Void>> logout(@RequestHeader("Authorization") String authHeader) {
-        String token = authHeader.replace("Bearer ", "");
+        if (!authHeader.startsWith("Bearer ")) {
+            throw new InvalidRequestException("Authorization header must use the Bearer scheme");
+        }
+        String token = authHeader.substring("Bearer ".length());
         log.info("Logout request received");
         logoutUseCase.logout(token);
         log.info("Logout processed successfully");
