@@ -273,4 +273,105 @@ class UserServiceTest {
             verify(loadUser, never()).countByRole(any());
         }
     }
+
+    @Nested
+    @DisplayName("Activation")
+    class Activation {
+
+        @Test
+        @DisplayName("Fails when the user does not exist")
+        void activateShouldThrowWhenUserNotFound() {
+            given(loadUser.loadById(99L)).willReturn(Optional.empty());
+
+            assertThatThrownBy(() -> userService.activate(99L))
+                    .isInstanceOf(ResourceNotFoundException.class);
+
+            verifyNoInteractions(saveUser);
+        }
+
+        @Test
+        @DisplayName("Reactivates an inactive user and saves it")
+        void activateShouldSetActiveAndSave() {
+            User inactive = aUser().withId(5L).inactive().build();
+            given(loadUser.loadById(5L)).willReturn(Optional.of(inactive));
+            given(saveUser.save(any(User.class))).willAnswer(invocation -> invocation.getArgument(0));
+
+            User result = userService.activate(5L);
+
+            assertThat(result.getActive()).isTrue();
+            verify(saveUser).save(userCaptor.capture());
+            assertThat(userCaptor.getValue().getActive()).isTrue();
+        }
+    }
+
+    @Nested
+    @DisplayName("Deactivation")
+    class Deactivation {
+
+        @Test
+        @DisplayName("Fails when the user does not exist")
+        void deactivateShouldThrowWhenUserNotFound() {
+            given(loadUser.loadById(99L)).willReturn(Optional.empty());
+
+            assertThatThrownBy(() -> userService.deactivate(99L))
+                    .isInstanceOf(ResourceNotFoundException.class);
+
+            verifyNoInteractions(saveUser);
+        }
+
+        @Test
+        @DisplayName("Deactivates a customer and saves it")
+        void deactivateShouldSetInactiveAndSave() {
+            User customer = aUser().withId(5L).withRole(Role.CUSTOMER).build();
+            given(loadUser.loadById(5L)).willReturn(Optional.of(customer));
+            given(saveUser.save(any(User.class))).willAnswer(invocation -> invocation.getArgument(0));
+
+            User result = userService.deactivate(5L);
+
+            assertThat(result.getActive()).isFalse();
+            verify(loadUser, never()).loadAllUsers();
+        }
+
+        @Test
+        @DisplayName("Rejects deactivation of the last active administrator")
+        void deactivateShouldRejectLastActiveAdministrator() {
+            User admin = aUser().withId(1L).withRole(Role.ADMIN).build();
+            given(loadUser.loadById(1L)).willReturn(Optional.of(admin));
+            given(loadUser.loadAllUsers()).willReturn(java.util.List.of(admin));
+
+            assertThatThrownBy(() -> userService.deactivate(1L))
+                    .isInstanceOf(InvalidRequestException.class)
+                    .hasMessageContaining("last active administrator");
+
+            verifyNoInteractions(saveUser);
+        }
+
+        @Test
+        @DisplayName("Ignores inactive administrators when counting the remaining ones")
+        void deactivateShouldRejectWhenOtherAdministratorIsInactive() {
+            User admin = aUser().withId(1L).withRole(Role.ADMIN).build();
+            User disabledAdmin = aUser().withId(2L).withRole(Role.ADMIN).inactive().build();
+            given(loadUser.loadById(1L)).willReturn(Optional.of(admin));
+            given(loadUser.loadAllUsers()).willReturn(java.util.List.of(admin, disabledAdmin));
+
+            assertThatThrownBy(() -> userService.deactivate(1L))
+                    .isInstanceOf(InvalidRequestException.class);
+
+            verifyNoInteractions(saveUser);
+        }
+
+        @Test
+        @DisplayName("Deactivates an administrator when another active one remains")
+        void deactivateShouldAllowAdministratorWhenAnotherActiveRemains() {
+            User admin = aUser().withId(1L).withRole(Role.ADMIN).build();
+            User otherAdmin = aUser().withId(2L).withRole(Role.ADMIN).build();
+            given(loadUser.loadById(1L)).willReturn(Optional.of(admin));
+            given(loadUser.loadAllUsers()).willReturn(java.util.List.of(admin, otherAdmin));
+            given(saveUser.save(any(User.class))).willAnswer(invocation -> invocation.getArgument(0));
+
+            User result = userService.deactivate(1L);
+
+            assertThat(result.getActive()).isFalse();
+        }
+    }
 }
