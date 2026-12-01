@@ -3,25 +3,27 @@ package ken.vivid.application.service.auth;
 import ken.vivid.application.port.input.auth.GetUsersUseCase;
 import ken.vivid.application.port.input.auth.updateUser.ChangePasswordCommand;
 import ken.vivid.application.port.input.auth.updateUser.ChangePasswordUseCase;
+import ken.vivid.application.port.input.auth.activation.ActivateUserUseCase;
+import ken.vivid.application.port.input.auth.activation.DeactivateUserUseCase;
 import ken.vivid.application.port.input.auth.deleteUser.DeleteUserUseCase;
 import ken.vivid.application.port.input.auth.updateUser.UpdateCommand;
 import ken.vivid.application.port.input.auth.updateUser.UpdateUserUseCase;
-import ken.vivid.adapter.exception.auth.InvalidCredentialsException;
-import ken.vivid.adapter.exception.auth.PasswordMismatchException;
-import ken.vivid.adapter.exception.auth.UserAlreadyExistsException;
+import ken.vivid.domain.exception.auth.InvalidCredentialsException;
+import ken.vivid.domain.exception.auth.PasswordMismatchException;
+import ken.vivid.domain.exception.auth.UserAlreadyExistsException;
 import ken.vivid.application.port.output.auth.DeleteUser;
 import ken.vivid.application.port.output.auth.LoadUser;
 import ken.vivid.application.port.output.auth.PasswordEncoder;
 import ken.vivid.application.port.output.auth.SaveUser;
 import ken.vivid.domain.entities.User;
 import ken.vivid.domain.dto.Role;
-import ken.vivid.adapter.exception.InvalidRequestException;
-import ken.vivid.adapter.exception.ResourceNotFoundException;
+import ken.vivid.domain.exception.InvalidRequestException;
+import ken.vivid.domain.exception.ResourceNotFoundException;
 
 import java.util.List;
 
 public class UserService implements GetUsersUseCase, UpdateUserUseCase,
-        DeleteUserUseCase, ChangePasswordUseCase {
+        DeleteUserUseCase, ChangePasswordUseCase, ActivateUserUseCase, DeactivateUserUseCase {
 
     private final LoadUser loadUser;
     private final SaveUser saveUser;
@@ -82,6 +84,33 @@ public class UserService implements GetUsersUseCase, UpdateUserUseCase,
         }
 
         deleteUser.delete(userId);
+    }
+
+    @Override
+    public User activate(Long userId) {
+        User user = loadUser.loadById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found : " + userId));
+        user.setActive(true);
+        return saveUser.save(user);
+    }
+
+    @Override
+    public User deactivate(Long userId) {
+        User user = loadUser.loadById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found : " + userId));
+
+        if (user.getRole() == Role.ADMIN && user.getActive() && countActiveAdministrators() <= 1) {
+            throw new InvalidRequestException("Cannot deactivate the last active administrator account");
+        }
+
+        user.setActive(false);
+        return saveUser.save(user);
+    }
+
+    private long countActiveAdministrators() {
+        return loadUser.loadAllUsers().stream()
+                .filter(candidate -> candidate.getRole() == Role.ADMIN && candidate.getActive())
+                .count();
     }
 
     @Override

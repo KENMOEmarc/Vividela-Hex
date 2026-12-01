@@ -2,8 +2,6 @@ package ken.vivid.adapter.output.persistence.adapter.order;
 
 import ken.vivid.adapter.output.persistence.jpaEntities.order.PaymentJpaEntity;
 import ken.vivid.adapter.output.persistence.jpaRepositories.order.PaymentJpaRepository;
-import ken.vivid.application.port.output.order.LoadOrder;
-import ken.vivid.application.port.output.order.SaveOrder;
 import ken.vivid.application.port.output.payment.LoadPayment;
 import ken.vivid.application.port.output.payment.SavePayment;
 import ken.vivid.domain.entities.payment.Payment;
@@ -18,12 +16,9 @@ import java.util.Set;
 @Component
 public class PaymentPersistenceAdapter implements LoadPayment, SavePayment {
     private final PaymentJpaRepository paymentRepository;
-    private final LoadOrder loadOrder;
-    private  final SaveOrder saveOrder;
-    public PaymentPersistenceAdapter(PaymentJpaRepository paymentRepository, LoadOrder loadOrder, SaveOrder saveOrder) {
+
+    public PaymentPersistenceAdapter(PaymentJpaRepository paymentRepository) {
         this.paymentRepository = paymentRepository;
-        this.loadOrder = loadOrder;
-        this.saveOrder = saveOrder;
     }
 
     @Override
@@ -39,8 +34,8 @@ public class PaymentPersistenceAdapter implements LoadPayment, SavePayment {
     }
 
     @Override
-    public Optional<PaymentJpaEntity> loadByTransactionReference(String transactionReference) {
-        return paymentRepository.findByTransactionReference(transactionReference);
+    public Optional<Payment> loadByTransactionReference(String transactionReference) {
+        return paymentRepository.findByTransactionReference(transactionReference).map(this::toDomain);
     }
 
     @Override
@@ -55,15 +50,16 @@ public class PaymentPersistenceAdapter implements LoadPayment, SavePayment {
     }
 
     private Payment toDomain(PaymentJpaEntity entity) {
-        return Payment.create(entity.getId(), entity.getOrderId(), entity.getPaymentMethodType(), entity.getAmount(),
+        return Payment.restore(entity.getId(), entity.getOrderId(), entity.getPaymentMethodType(), entity.getAmount(),
                 entity.getPayerPhone(), entity.getTransactionReference(), entity.getStatus(),
-                entity.getPaymentDate(), entity.getCreatedBy(), entity.getCreatedAt(), entity.getUpdatedAt());
+                entity.getPaidAt(), entity.getCreatedBy(), entity.getCreatedAt(), entity.getUpdatedAt());
     }
 
     private PaymentJpaEntity toEntity(Payment payment) {
         return PaymentJpaEntity.builder().id(payment.getId()).orderId(payment.getOrderId())
                 .amount(payment.getAmount()).paymentMethodType(payment.getPaymentMethod())
-                .paymentDate(payment.getPaidAt()).status(payment.getStatus())
+                .payerPhone(payment.getPayerPhone()).transactionReference(payment.getTransactionReference())
+                .status(payment.getStatus()).paidAt(payment.getPaidAt()).createdBy(payment.getCreatedBy())
                 .createdAt(payment.getCreatedAt()).updatedAt(payment.getUpdatedAt()).build();
     }
 }

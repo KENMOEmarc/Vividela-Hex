@@ -1,11 +1,13 @@
 package ken.vivid.application.service.product;
 
-import ken.vivid.adapter.exception.InvalidRequestException;
-import ken.vivid.adapter.exception.ResourceNotFoundException;
-import ken.vivid.adapter.exception.product.InsufficientStockException;
+import ken.vivid.domain.exception.InvalidRequestException;
+import ken.vivid.domain.exception.ResourceNotFoundException;
+import ken.vivid.domain.exception.product.InsufficientStockException;
 import ken.vivid.application.port.input.product.stock.adjustStock.AdjustStockCommand;
 import ken.vivid.application.port.input.product.stock.consumeStock.ConsumeStockCommand;
 import ken.vivid.application.port.input.product.stock.registerStock.RegisterStockCommand;
+import ken.vivid.application.port.output.TransactionRunner;
+import ken.vivid.support.DirectTransactionRunner;
 import ken.vivid.application.port.output.product.LoadProduct;
 import ken.vivid.application.port.output.product.SaveProductRegistration;
 import ken.vivid.application.port.output.product.stock.LoadStock;
@@ -17,7 +19,6 @@ import ken.vivid.domain.entities.product.Product;
 import ken.vivid.domain.entities.product.ProductRegistration;
 import ken.vivid.domain.entities.product.Stock;
 import ken.vivid.domain.entities.product.StockMovement;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -26,11 +27,14 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 
@@ -46,13 +50,6 @@ import static org.mockito.Mockito.verifyNoInteractions;
 /**
  * Unit tests for {@link StockService}: stock entry, consumption and
  * adjustment, with all output ports mocked.
- * <p>
- * Tests annotated with {@code @Disabled} describe the expected behaviour of
- * the nominal paths, currently blocked by a domain issue: the factories
- * {@code Stock.createStock}, {@code ProductRegistration.createProductRegistration}
- * and {@code StockMovement.createStockMovement} reject a null identifier,
- * while the service passes one (the id is assigned by persistence).
- * They form the list of fixes to apply.
  */
 @ExtendWith(MockitoExtension.class)
 @DisplayName("StockService (application)")
@@ -70,6 +67,11 @@ class StockServiceTest {
     private SaveStockMovement saveStockMovement;
     @Mock
     private StockAllocationPolicy stockAllocationPolicy;
+
+    @Spy
+    private Clock clock = Clock.fixed(Instant.parse("2025-01-01T10:00:00Z"), ZoneOffset.UTC);
+    @Spy
+    private TransactionRunner transactionRunner = new DirectTransactionRunner();
 
     @InjectMocks
     private StockService stockService;
@@ -107,12 +109,15 @@ class StockServiceTest {
         }
 
         @Test
-        @Disabled("Issue: Stock.createStock rejects the null id passed by StockService.register")
         @DisplayName("creates the batch, the registration and the restock movement")
         void registerShouldSaveLotRegistrationAndRestockMovement() {
             Product product = aProduct().withId(1L).build();
             given(loadProduct.loadById(1L)).willReturn(Optional.of(product));
-            given(saveStock.save(any(Stock.class))).willAnswer(invocation -> invocation.getArgument(0));
+            given(saveStock.save(any(Stock.class))).willAnswer(invocation -> {
+                Stock lot = invocation.getArgument(0);
+                return Stock.restoreStock(7L, lot.getProductId(), lot.getQuantity(), lot.getUpdatedAt(),
+                        lot.getEntryDate(), lot.getUnitPrice(), lot.getExpirationDate(), lot.getCreatedAt());
+            });
 
             stockService.register(command(BigDecimal.TEN));
 
@@ -125,7 +130,7 @@ class StockServiceTest {
 
         private RegisterStockCommand command(BigDecimal quantity) {
             return new RegisterStockCommand(1L, 99L, quantity, new BigDecimal("500"),
-                    Instant.now().minusSeconds(60), LocalDate.now().plusDays(30),
+                    clock.instant().minusSeconds(60), LocalDate.now(clock).plusDays(30),
                     RegistrationType.IN, "Supplier delivery");
         }
     }
@@ -187,7 +192,6 @@ class StockServiceTest {
         }
 
         @Test
-        @Disabled("Issue: StockMovement.createStockMovement rejects the null id passed by StockService.consume")
         @DisplayName("debits each allocated batch and traces a consumption movement")
         void consumeShouldDebitEachAllocatedLotAndTraceAMovement() {
             Stock batch = aBatch().withId(7L).withProductId(1L).withQuantity("10").build();
@@ -250,7 +254,6 @@ class StockServiceTest {
         }
 
         @Test
-        @Disabled("Issue: StockMovement.createStockMovement rejects the null id passed by StockService.adjust")
         @DisplayName("aligns the batch quantity and traces an adjustment movement")
         void adjustShouldAlignLotQuantityAndTraceAnAdjustmentMovement() {
             Stock batch = aBatch().withId(7L).withQuantity("10").build();

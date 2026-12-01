@@ -1,7 +1,7 @@
 package ken.vivid.application.service.product;
 
-import ken.vivid.adapter.exception.DuplicateResourceException;
-import ken.vivid.adapter.exception.ResourceNotFoundException;
+import ken.vivid.domain.exception.DuplicateResourceException;
+import ken.vivid.domain.exception.ResourceNotFoundException;
 import ken.vivid.application.port.input.product.createProduct.CreateProductCommand;
 import ken.vivid.application.port.input.product.updateUser.UpdateProductCommand;
 import ken.vivid.application.port.output.product.DeleteProduct;
@@ -18,9 +18,13 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 
@@ -49,6 +53,9 @@ class ProductServiceTest {
     private DeleteProduct deleteProduct;
     @Mock
     private LoadStock loadStock;
+
+    @Spy
+    private Clock clock = Clock.fixed(Instant.parse("2025-01-01T10:00:00Z"), ZoneOffset.UTC);
 
     @InjectMocks
     private ProductService productService;
@@ -169,8 +176,8 @@ class ProductServiceTest {
         @DisplayName("Applies the new values and refreshes the updated timestamp")
         void updateShouldApplyNewValuesAndRefreshUpdatedAt() {
             Product target = aProduct().withId(1L).withName("Flour")
-                    .withThresholdValue("10").withMeasurementUnit(MeasurementUnit.KG).build();
-            java.time.Instant before = target.getUpdatedAt();
+                    .withThresholdValue("10").withMeasurementUnit(MeasurementUnit.KG)
+                    .withUpdatedAt(Instant.parse("2024-06-01T00:00:00Z")).build();
             given(loadProduct.loadById(1L)).willReturn(Optional.of(target));
             given(saveProduct.save(any(Product.class))).willAnswer(invocation -> invocation.getArgument(0));
 
@@ -180,7 +187,7 @@ class ProductServiceTest {
             assertThat(updated.getName()).isEqualTo("Flour T55");
             assertThat(updated.getThresholdValue()).isEqualByComparingTo("30");
             assertThat(updated.getMeasurementUnit()).isEqualTo(MeasurementUnit.PACKET);
-            assertThat(updated.getUpdatedAt()).isAfter(before);
+            assertThat(updated.getUpdatedAt()).isEqualTo(clock.instant());
         }
     }
 

@@ -25,8 +25,21 @@ public class Stock {
         this.createdAt = createdAt;
     }
 
-    public static Stock createStock(Long id, Long productId, BigDecimal quantity, Instant updatedAt,
+    public static Stock createStock(Long productId, BigDecimal quantity, Instant updatedAt,
                                     Instant entryDate, BigDecimal unitPrice, Instant expirationDate) {
+        return build(null, productId, quantity, updatedAt, entryDate, unitPrice, expirationDate, Instant.now());
+    }
+
+    public static Stock restoreStock(Long id, Long productId, BigDecimal quantity, Instant updatedAt,
+                                     Instant entryDate, BigDecimal unitPrice, Instant expirationDate, Instant createdAt) {
+        if (id == null) {
+            throw new IllegalArgumentException("ID cannot be null");
+        }
+        return build(id, productId, quantity, updatedAt, entryDate, unitPrice, expirationDate, createdAt);
+    }
+
+    private static Stock build(Long id, Long productId, BigDecimal quantity, Instant updatedAt,
+                               Instant entryDate, BigDecimal unitPrice, Instant expirationDate, Instant createdAt) {
         if (quantity.compareTo(BigDecimal.ZERO) < 0) {
             throw new IllegalArgumentException("Quantity cannot be negative");
         }
@@ -51,19 +64,11 @@ public class Stock {
             throw new IllegalArgumentException("Updated at date cannot be before entry date");
         }
 
-        if (id == null) {
-            throw new IllegalArgumentException("ID cannot be null");
-        }
-
         if (productId == null) {
             throw new IllegalArgumentException("Product ID cannot be null");
         }
 
-        if (id == null) {
-            throw new IllegalArgumentException("ID cannot be null");
-        }
-
-        return new Stock(id, productId, quantity, updatedAt, entryDate, unitPrice, expirationDate, Instant.now());
+        return new Stock(id, productId, quantity, updatedAt, entryDate, unitPrice, expirationDate, createdAt);
     }
 
     public BigDecimal getUnitPrice() {

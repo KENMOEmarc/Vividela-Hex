@@ -24,6 +24,7 @@ public record UserDto(
     public static UserDto from(User user) {
         return UserDto.builder()
                 .id(user.getId())
+                .userName(user.getUserName())
                 .email(user.getEmail())
                 .firstName(user.getFirstName())
                 .lastName(user.getLastName())

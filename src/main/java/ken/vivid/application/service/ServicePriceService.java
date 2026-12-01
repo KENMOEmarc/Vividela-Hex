@@ -1,8 +1,8 @@
 package ken.vivid.application.service;
 
-import ken.vivid.adapter.exception.DuplicateResourceException;
-import ken.vivid.adapter.exception.InvalidRequestException;
-import ken.vivid.adapter.exception.ResourceNotFoundException;
+import ken.vivid.domain.exception.DuplicateResourceException;
+import ken.vivid.domain.exception.InvalidRequestException;
+import ken.vivid.domain.exception.ResourceNotFoundException;
 import ken.vivid.application.port.input.serviceprice.DeleteServicePriceUseCase;
 import ken.vivid.application.port.input.serviceprice.GetServicePriceUseCase;
 import ken.vivid.application.port.input.serviceprice.ManageServicePriceStatusUseCase;

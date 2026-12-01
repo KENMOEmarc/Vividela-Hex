@@ -1,7 +1,7 @@
 package ken.vivid.application.service.auth;
 
-import ken.vivid.adapter.exception.auth.InvalidCredentialsException;
-import ken.vivid.adapter.exception.auth.UserAlreadyExistsException;
+import ken.vivid.domain.exception.auth.InvalidCredentialsException;
+import ken.vivid.domain.exception.auth.UserAlreadyExistsException;
 import ken.vivid.application.port.input.auth.saveUser.LoginCommand;
 import ken.vivid.application.port.input.auth.saveUser.StoreCommand;
 import ken.vivid.application.port.output.auth.LoadUser;
@@ -247,7 +247,7 @@ class AuthServiceTest {
 
         private StoreCommand registrationCommand(Role role) {
             return new StoreCommand(1L, "Marc", "KENMOE", "ken47",
-                    "marc@vividela.cm", "690000000", "plainPassword", role);
+                    "marc@vividela.cm", "690000000", "plainPassword", "plainPassword", role);
         }
     }
 }

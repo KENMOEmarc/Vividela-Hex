@@ -40,6 +40,18 @@ public class User {
        return new User(id, role, firstName, lastName, userName, phone, email, password);
     }
 
+    public static User restoreUser(Long id, Role role, String firstName, String lastName, String userName,
+                                   String phone, String email, String password,
+                                   boolean active, Integer loyaltyPoints) {
+        if (id == null) {
+            throw new IllegalArgumentException("User ID cannot be null");
+        }
+        User user = createUser(id, role, firstName, lastName, userName, phone, email, password);
+        user.isActive = active;
+        user.loyaltyPoints = loyaltyPoints;
+        return user;
+    }
+
     public Long getId() {
         return id;
     }

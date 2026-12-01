@@ -1,14 +1,18 @@
 package ken.vivid.adapter.input.web;
 
-import ken.vivid.adapter.exception.*;
-import ken.vivid.adapter.exception.auth.InvalidCredentialsException;
 import ken.vivid.adapter.input.web.payloads.ApiResponse;
 import ken.vivid.domain.exception.*;
+import ken.vivid.domain.exception.auth.InvalidCredentialsException;
+import ken.vivid.domain.exception.auth.PasswordMismatchException;
+import ken.vivid.domain.exception.auth.UserAlreadyExistsException;
+import ken.vivid.domain.exception.product.InsufficientStockException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -22,12 +26,15 @@ import java.util.stream.Collectors;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-    private static final Map<Class<?extends DomainException>, HttpStatus> STATUS_BY_EXCEPTION = Map.of(
-      ResourceNotFoundException.class,  HttpStatus.NOT_FOUND,
+    private static final Map<Class<? extends DomainException>, HttpStatus> STATUS_BY_EXCEPTION = Map.of(
+            ResourceNotFoundException.class, HttpStatus.NOT_FOUND,
             DuplicateResourceException.class, HttpStatus.CONFLICT,
+            UserAlreadyExistsException.class, HttpStatus.CONFLICT,
             InvalidRequestException.class, HttpStatus.BAD_REQUEST,
-            InvalidCredentialsException.class, HttpStatus.FORBIDDEN,
-            InvalidStateTransitionException.class, HttpStatus.CONFLICT
+            PasswordMismatchException.class, HttpStatus.BAD_REQUEST,
+            InvalidCredentialsException.class, HttpStatus.UNAUTHORIZED,
+            InvalidStateTransitionException.class, HttpStatus.CONFLICT,
+            InsufficientStockException.class, HttpStatus.CONFLICT
     );
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -39,9 +46,14 @@ public class GlobalExceptionHandler {
                 .collect(Collectors.toList());
 
         return ResponseEntity.badRequest()
-                .body(ApiResponse.<Void>builder()
-                        .errors(errors).build()
-                );
+                .body(ApiResponse.error("Données invalides", errors));
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ApiResponse<Void>> handleUnreadableBody(HttpMessageNotReadableException ex) {
+        log.info("Unreadable request body: {}", ex.getMostSpecificCause().getMessage());
+        return ResponseEntity.badRequest()
+                .body(ApiResponse.error("Corps de requête invalide"));
     }
 
     @ExceptionHandler(DomainException.class)
@@ -51,6 +63,24 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(status).body(ApiResponse.error(ex.getMessage()));
     }
 
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<ApiResponse<Void>> handleIllegalArgument(IllegalArgumentException ex) {
+        log.info("Invalid argument: {}", ex.getMessage());
+        return ResponseEntity.badRequest().body(ApiResponse.error(ex.getMessage()));
+    }
+
+    @ExceptionHandler(IllegalStateException.class)
+    public ResponseEntity<ApiResponse<Void>> handleIllegalState(IllegalStateException ex) {
+        log.info("Illegal state: {}", ex.getMessage());
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(ApiResponse.error(ex.getMessage()));
+    }
+
+    @ExceptionHandler(UsernameNotFoundException.class)
+    public ResponseEntity<ApiResponse<Void>> handleUsernameNotFound(UsernameNotFoundException ex) {
+        log.info("User not found: {}", ex.getMessage());
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(ApiResponse.error(ex.getMessage()));
+    }
+
     private HttpStatus resolveStatus(Class<?> exceptionClass) {
         Class<?> current = exceptionClass;
         while (current != null && DomainException.class.isAssignableFrom(current)) {
@@ -58,7 +88,7 @@ public class GlobalExceptionHandler {
             if (status != null) return status;
             current = current.getSuperclass();
         }
-        return HttpStatus.CONFLICT; //Response to uncatalogued Exceptions
+        return HttpStatus.CONFLICT;
     }
 
     @ExceptionHandler(AccessDeniedException.class)

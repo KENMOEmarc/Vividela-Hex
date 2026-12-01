@@ -24,9 +24,10 @@ public class ProductRegistrationPersistenceAdapter implements SaveProductRegistr
     }
 
     private ProductRegistration toDomain(ProductRegistrationJpaEntity entity) {
-        return ProductRegistration.createProductRegistration(
+        return ProductRegistration.restoreProductRegistration(
                 entity.getId(),
                 entity.getProductId(),
+                entity.getEmployeeUserId(),
                 entity.getQuantity(),
                 entity.getRegistrationType(),
                 entity.getNotes(),
@@ -38,6 +39,7 @@ public class ProductRegistrationPersistenceAdapter implements SaveProductRegistr
         return ProductRegistrationJpaEntity.builder()
                 .id(registration.getId())
                 .productId(registration.getProductId())
+                .employeeUserId(registration.getEmployeeUserId())
                 .quantity(registration.getQuantity())
                 .registrationType(registration.getRegistrationType())
                 .notes(registration.getNotes())

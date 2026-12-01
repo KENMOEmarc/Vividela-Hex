@@ -3,29 +3,33 @@ package ken.vivid.application.service.product;
 import ken.vivid.application.port.input.product.stock.adjustStock.AdjustStockCommand;
 import ken.vivid.application.port.input.product.stock.adjustStock.AdjustStockUseCase;
 import ken.vivid.application.port.input.product.stock.consumeStock.ConsumeStockCommand;
+import ken.vivid.application.port.input.product.stock.GetStockUseCase;
 import ken.vivid.application.port.input.product.stock.consumeStock.ConsumeStockUseCase;
 import ken.vivid.application.port.input.product.stock.registerStock.RegisterStockCommand;
 import ken.vivid.application.port.input.product.stock.registerStock.RegisterStockEntryUseCase;
+import ken.vivid.application.port.output.TransactionRunner;
 import ken.vivid.application.port.output.product.LoadProduct;
 import ken.vivid.application.port.output.product.SaveProductRegistration;
 import ken.vivid.application.port.output.product.stock.LoadStock;
 import ken.vivid.application.port.output.product.stock.movement.SaveStockMovement;
 import ken.vivid.application.port.output.product.stock.SaveStock;
-import ken.vivid.adapter.exception.product.InsufficientStockException;
+import ken.vivid.domain.exception.product.InsufficientStockException;
 import ken.vivid.domain.entities.product.Product;
 import ken.vivid.domain.entities.product.ProductRegistration;
 import ken.vivid.domain.entities.product.Stock;
 import ken.vivid.domain.entities.product.StockMovement;
 import ken.vivid.domain.dto.MovementType;
-import ken.vivid.adapter.exception.InvalidRequestException;
-import ken.vivid.adapter.exception.ResourceNotFoundException;
+import ken.vivid.domain.exception.InvalidRequestException;
+import ken.vivid.domain.exception.ResourceNotFoundException;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Optional;
 
-public class StockService implements RegisterStockEntryUseCase, ConsumeStockUseCase, AdjustStockUseCase {
+public class StockService implements RegisterStockEntryUseCase, ConsumeStockUseCase, AdjustStockUseCase, GetStockUseCase {
 
     private final LoadProduct loadProduct;
     private final LoadStock loadStock;
@@ -33,14 +37,18 @@ public class StockService implements RegisterStockEntryUseCase, ConsumeStockUseC
     private final SaveProductRegistration saveProductRegistration;
     private final SaveStockMovement saveStockMovement;
     private final StockAllocationPolicy stockAllocationPolicy;
+    private final Clock clock;
+    private final TransactionRunner transactionRunner;
 
-    public StockService(LoadProduct loadProduct, LoadStock loadStock, SaveStock saveStock, SaveProductRegistration saveProductRegistration, SaveStockMovement saveStockMovement, StockAllocationPolicy stockAllocationPolicy) {
+    public StockService(LoadProduct loadProduct, LoadStock loadStock, SaveStock saveStock, SaveProductRegistration saveProductRegistration, SaveStockMovement saveStockMovement, StockAllocationPolicy stockAllocationPolicy, Clock clock, TransactionRunner transactionRunner) {
+        this.transactionRunner = transactionRunner;
         this.loadProduct = loadProduct;
         this.loadStock = loadStock;
         this.saveStock = saveStock;
         this.saveProductRegistration = saveProductRegistration;
         this.saveStockMovement = saveStockMovement;
         this.stockAllocationPolicy = stockAllocationPolicy;
+        this.clock = clock;
     }
 
     @Override
@@ -52,37 +60,36 @@ public class StockService implements RegisterStockEntryUseCase, ConsumeStockUseC
         Product product = loadProduct.loadById(command.productId())
                 .orElseThrow(() -> new ResourceNotFoundException("Product not found : " + command.productId()));
 
-        Instant now = Instant.now();
+        Instant now = clock.instant();
 
         Stock newLot = Stock.createStock(
-                null,
                 product.getId(),
                 command.quantity(),
                 now,
                 command.entryDate() == null ? now : command.entryDate(),
-                command.unitPrice(),
+                command.unitPrice() == null ? BigDecimal.ZERO : command.unitPrice(),
                 command.expirationDate() == null ? null : command.expirationDate().atStartOfDay(ZoneOffset.UTC).toInstant()
         );
 
         Stock savedLot = saveStock.save(newLot);
 
+        String registrationNotes = command.notes() == null || command.notes().isBlank() ? "Stock entry" : command.notes();
         ProductRegistration registration = ProductRegistration.createProductRegistration(
-                null,
                 product.getId(),
+                command.employeeUserId(),
                 command.quantity(),
                 command.registrationType(),
-                command.notes() == null || command.notes().isBlank() ? "Stock entry" : command.notes(),
+                registrationNotes,
                 command.entryDate()== null ? now : command.entryDate()
         );
         saveProductRegistration.save(registration);
 
         StockMovement movement = StockMovement.createStockMovement(
-                null,
                 savedLot.getId(),
                 command.employeeUserId(),
                 command.quantity(),
                 MovementType.RESTOCK,
-                command.notes(),
+                registrationNotes,
                 now
         );
         saveStockMovement.save(movement);
@@ -109,26 +116,42 @@ public class StockService implements RegisterStockEntryUseCase, ConsumeStockUseC
         List<Stock> availableStocks = loadStock.loadAvailableByProductOrderedByExpiration(command.productId());
         List<StockAllocationPolicy.Allocation> allocations = stockAllocationPolicy.allocate(availableStocks, command.quantity());
 
-        Instant now = Instant.now();
+        Instant now = clock.instant();
         String notes = appendReference(command.notes(), "Consumption for product " + command.productId());
 
-        for (StockAllocationPolicy.Allocation allocation : allocations) {
-            Stock lot = allocation.stock();
-            lot.setQuantity(lot.getQuantity().subtract(allocation.quantityToConsume()));
-            lot.setUpdatedAt(now);
-            saveStock.save(lot);
+        transactionRunner.inTransaction(() -> {
+            for (StockAllocationPolicy.Allocation allocation : allocations) {
+                Stock lot = allocation.stock();
+                lot.setQuantity(lot.getQuantity().subtract(allocation.quantityToConsume()));
+                lot.setUpdatedAt(now);
+                saveStock.save(lot);
 
-            StockMovement movement = StockMovement.createStockMovement(
-                    null,
-                    lot.getId(),
-                    command.actingUserId(),
-                    allocation.quantityToConsume(),
-                    MovementType.CONSUMPTION,
-                    notes,
-                    now
-            );
-            saveStockMovement.save(movement);
-        }
+                StockMovement movement = StockMovement.createStockMovement(
+                        lot.getId(),
+                        command.actingUserId(),
+                        allocation.quantityToConsume(),
+                        MovementType.CONSUMPTION,
+                        notes,
+                        now
+                );
+                saveStockMovement.save(movement);
+            }
+        });
+    }
+
+    @Override
+    public List<Stock> listAllBatches() {
+        return loadStock.loadAll();
+    }
+
+    @Override
+    public List<Stock> listAvailableBatchesByProduct(Long productId) {
+        return loadStock.loadAvailableByProductOrderedByExpiration(productId);
+    }
+
+    @Override
+    public Optional<Stock> findBatch(Long batchId) {
+        return loadStock.loadById(batchId);
     }
 
     @Override
@@ -147,13 +170,12 @@ public class StockService implements RegisterStockEntryUseCase, ConsumeStockUseC
             return;
         }
 
-        Instant now = Instant.now();
+        Instant now = clock.instant();
         stock.setQuantity(command.newStockLevel());
         stock.setUpdatedAt(now);
         saveStock.save(stock);
 
         StockMovement movement = StockMovement.createStockMovement(
-                null,
                 stock.getId(),
                 command.actingUserId(),
                 delta.abs(),

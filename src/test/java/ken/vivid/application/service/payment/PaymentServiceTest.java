@@ -1,11 +1,12 @@
 package ken.vivid.application.service.payment;
 
-import ken.vivid.adapter.exception.DuplicateResourceException;
-import ken.vivid.adapter.exception.InvalidRequestException;
-import ken.vivid.adapter.exception.InvalidStateTransitionException;
-import ken.vivid.adapter.exception.ResourceNotFoundException;
-import ken.vivid.adapter.output.persistence.jpaEntities.order.PaymentJpaEntity;
+import ken.vivid.support.DirectTransactionRunner;
+import ken.vivid.domain.exception.DuplicateResourceException;
+import ken.vivid.domain.exception.InvalidRequestException;
+import ken.vivid.domain.exception.InvalidStateTransitionException;
+import ken.vivid.domain.exception.ResourceNotFoundException;
 import ken.vivid.application.port.input.payment.recordPayment.RecordPaymentCommand;
+import ken.vivid.application.port.output.TransactionRunner;
 import ken.vivid.application.port.output.order.LoadOrder;
 import ken.vivid.application.port.output.order.SaveOrder;
 import ken.vivid.application.port.output.payment.LoadPayment;
@@ -22,11 +23,14 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
@@ -51,6 +55,11 @@ class PaymentServiceTest {
     private LoadOrder loadOrder;
     @Mock
     private SaveOrder saveOrder;
+
+    @Spy
+    private Clock clock = Clock.fixed(Instant.parse("2025-01-01T10:00:00Z"), ZoneOffset.UTC);
+    @Spy
+    private TransactionRunner transactionRunner = new DirectTransactionRunner();
 
     @InjectMocks
     private PaymentService paymentService;
@@ -101,7 +110,7 @@ class PaymentServiceTest {
             given(loadOrder.loadOrderById(1L))
                     .willReturn(Optional.of(anOrder(1L, MovementType.OrderStatus.RECEIVED, PaymentStatus.PENDING)));
             given(loadPayment.loadByTransactionReference("duplicate"))
-                    .willReturn(Optional.of(PaymentJpaEntity.builder().id(22L).build()));
+                    .willReturn(Optional.of(aPayment(22L, 1L, PaymentStatus.PENDING)));
 
             assertThatThrownBy(() -> paymentService.record(command(BigDecimal.TEN, "duplicate")))
                     .isInstanceOf(DuplicateResourceException.class)
@@ -147,6 +156,7 @@ class PaymentServiceTest {
             assertThat(saved.getAmount()).isEqualByComparingTo("25.00");
             assertThat(saved.getTransactionReference()).isEqualTo("ref-1");
             assertThat(captor.getValue()).isSameAs(saved);
+            assertThat(captor.getValue().getId()).isNull();
         }
     }
 
@@ -252,7 +262,7 @@ class PaymentServiceTest {
 
     private Payment aPayment(Long id, Long orderId, PaymentStatus status) {
         Instant now = Instant.now();
-        return Payment.create(id, orderId, PaymentMethodType.CASH, new BigDecimal("100.00"),
+        return Payment.restore(id, orderId, PaymentMethodType.CASH, new BigDecimal("100.00"),
                 "555-0100", "ref-" + id, status, now, 8L, now, now);
     }
 }

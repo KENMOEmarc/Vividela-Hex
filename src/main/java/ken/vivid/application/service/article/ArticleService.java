@@ -1,9 +1,9 @@
 package ken.vivid.application.service.article;
 
-import ken.vivid.adapter.exception.DuplicateResourceException;
-import ken.vivid.adapter.exception.InvalidRequestException;
-import ken.vivid.adapter.exception.InvalidStateTransitionException;
-import ken.vivid.adapter.exception.ResourceNotFoundException;
+import ken.vivid.domain.exception.DuplicateResourceException;
+import ken.vivid.domain.exception.InvalidRequestException;
+import ken.vivid.domain.exception.InvalidStateTransitionException;
+import ken.vivid.domain.exception.ResourceNotFoundException;
 import ken.vivid.application.port.input.article.DeleteArticleUseCase;
 import ken.vivid.application.port.input.article.AddServiceUseCase;
 import ken.vivid.application.port.input.article.DeleteServiceUseCase;

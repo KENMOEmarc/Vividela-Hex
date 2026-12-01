@@ -1,12 +1,13 @@
 package ken.vivid.application.service.payment;
 
-import ken.vivid.adapter.exception.DuplicateResourceException;
-import ken.vivid.adapter.exception.InvalidRequestException;
-import ken.vivid.adapter.exception.InvalidStateTransitionException;
-import ken.vivid.adapter.exception.ResourceNotFoundException;
+import ken.vivid.domain.exception.DuplicateResourceException;
+import ken.vivid.domain.exception.InvalidRequestException;
+import ken.vivid.domain.exception.InvalidStateTransitionException;
+import ken.vivid.domain.exception.ResourceNotFoundException;
 import ken.vivid.application.port.input.payment.*;
 import ken.vivid.application.port.input.payment.recordPayment.RecordPaymentCommand;
 import ken.vivid.application.port.input.payment.recordPayment.RecordPaymentUseCase;
+import ken.vivid.application.port.output.TransactionRunner;
 import ken.vivid.application.port.output.order.LoadOrder;
 import ken.vivid.application.port.output.order.SaveOrder;
 import ken.vivid.application.port.output.payment.LoadPayment;
@@ -17,6 +18,7 @@ import ken.vivid.domain.entities.payment.Payment;
 import ken.vivid.domain.entities.payment.PaymentStatus;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.EnumSet;
 import java.util.List;
@@ -50,8 +52,12 @@ public class PaymentService implements RecordPaymentUseCase, ConfirmPaymentUseCa
     private final SavePayment savePayment;
     private final LoadOrder loadOrder;
     private final SaveOrder saveOrder;
+    private final Clock clock;
+    private final TransactionRunner transactionRunner;
 
-    public PaymentService(LoadPayment loadPayment, SavePayment savePayment, LoadOrder loadOrder, SaveOrder saveOrder) {
+    public PaymentService(LoadPayment loadPayment, SavePayment savePayment, LoadOrder loadOrder, SaveOrder saveOrder, Clock clock, TransactionRunner transactionRunner) {
+        this.transactionRunner = transactionRunner;
+        this.clock = clock;
         this.loadPayment = loadPayment;
         this.savePayment = savePayment;
         this.loadOrder = loadOrder;
@@ -92,9 +98,9 @@ public class PaymentService implements RecordPaymentUseCase, ConfirmPaymentUseCa
                             + " remaining out of a net total of " + netAmountDue + ")");
         }
 
-        Payment payment = Payment.create(order.getId(), command.orderId(),command.paymentMethod(), command.amount(),
+        Payment payment = Payment.create(order.getId(), command.paymentMethod(), command.amount(),
                 command.payerPhone(), command.transactionReference(), PaymentStatus.PENDING,
-                Instant.now(), command.actingUserId(), Instant.now(), Instant.now());
+                clock.instant(), command.actingUserId(), clock.instant(), clock.instant());
 
         return savePayment.save(payment);
     }
@@ -107,12 +113,12 @@ public class PaymentService implements RecordPaymentUseCase, ConfirmPaymentUseCa
                     "Only a PENDING payment can be confirmed (current status: " + payment.getStatus() + ")");
         }
 
-        payment.markCompleted();
-        Payment saved = savePayment.save(payment);
-
-        reconcileOrderPaymentStatus(payment.getOrderId());
-
-        return saved;
+        payment.markCompleted(clock.instant());
+        return transactionRunner.inTransaction(() -> {
+            Payment saved = savePayment.save(payment);
+            reconcileOrderPaymentStatus(payment.getOrderId());
+            return saved;
+        });
     }
 
     @Override
@@ -164,7 +170,7 @@ public class PaymentService implements RecordPaymentUseCase, ConfirmPaymentUseCa
                 : PaymentStatus.PENDING;
 
         if (newStatus != order.getPaymentStatus()) {
-            order.updatePaymentStatus(newStatus, Instant.now());
+            order.updatePaymentStatus(newStatus, clock.instant());
             saveOrder.save(order);
         }
     }

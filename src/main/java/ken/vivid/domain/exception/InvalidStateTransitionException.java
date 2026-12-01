@@ -1,4 +1,4 @@
-package ken.vivid.adapter.exception;
+package ken.vivid.domain.exception;
 
 import ken.vivid.domain.exception.DomainException;
 

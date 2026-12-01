@@ -1,7 +1,7 @@
 package ken.vivid.application.service.order;
 
-import ken.vivid.adapter.exception.InvalidStateTransitionException;
-import ken.vivid.adapter.exception.ResourceNotFoundException;
+import ken.vivid.domain.exception.InvalidStateTransitionException;
+import ken.vivid.domain.exception.ResourceNotFoundException;
 import ken.vivid.application.port.input.order.*;
 import ken.vivid.application.port.input.order.createOrder.CreateOrderCommand;
 import ken.vivid.application.port.input.order.createOrder.CreateOrderUseCase;
@@ -15,6 +15,7 @@ import ken.vivid.domain.entities.order.Order;
 import ken.vivid.domain.entities.payment.PaymentStatus;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -24,8 +25,10 @@ public class OrderService implements CreateOrderUseCase, GetOrderUseCase,
     private final LoadOrder loadOrder;
     private final SaveOrder saveOrder;
     private final DeleteOrder deleteOrder;
+    private final Clock clock;
 
-    public OrderService(LoadOrder loadOrder, SaveOrder saveOrder, DeleteOrder deleteOrder) {
+    public OrderService(LoadOrder loadOrder, SaveOrder saveOrder, DeleteOrder deleteOrder, Clock clock) {
+        this.clock = clock;
         this.loadOrder = loadOrder;
         this.saveOrder = saveOrder;
         this.deleteOrder = deleteOrder;
@@ -33,8 +36,8 @@ public class OrderService implements CreateOrderUseCase, GetOrderUseCase,
 
     @Override
     public Order create(CreateOrderCommand command) {
-        Instant now = Instant.now();
-        return saveOrder.save(Order.create(null, command.clientId(), LocalDate.now(),
+        Instant now = clock.instant();
+        return saveOrder.save(Order.create(null, command.clientId(), LocalDate.now(clock),
                 command.expectedDeliveryDate(), null, MovementType.OrderStatus.RECEIVED,
                 PaymentStatus.PENDING, command.notes(),
                 amount(command.totalAmount()), amount(command.discountAmount()), now, now));
@@ -57,7 +60,7 @@ public class OrderService implements CreateOrderUseCase, GetOrderUseCase,
         Order target = getById(command.orderId());
         validateTransition(target.getStatus(), command.status());
         target.update(command.expectedDeliveryDate(), command.status(), command.paymentStatus(),
-                command.notes(), command.totalAmount(), command.discountAmount(), Instant.now());
+                command.notes(), command.totalAmount(), command.discountAmount(), clock.instant());
         return saveOrder.save(target);
     }
 

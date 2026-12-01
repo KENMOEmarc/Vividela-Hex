@@ -14,7 +14,7 @@ import ken.vivid.application.port.input.auth.saveUser.StoreCommand;
 import ken.vivid.domain.entities.AuthResult;
 import ken.vivid.domain.entities.User;
 import ken.vivid.domain.dto.Role;
-import ken.vivid.adapter.exception.InvalidRequestException;
+import ken.vivid.domain.exception.InvalidRequestException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
@@ -46,13 +46,14 @@ public class AuthController {
     public ResponseEntity<ApiResponse<LoginResponse>> register(@Valid @RequestBody RegisterRequest request) {
         log.info("Registration request received for email={}", request.getEmail());
         AuthResult result = registerUseCase.register(new StoreCommand(
-                0L,
+                null,
                 request.getFirstName(),
                 request.getLastName(),
                 request.getUserName(),
                 request.getEmail(),
                 request.getPhone(),
                 request.getPassword(),
+                request.getConfirmPassword(),
                 Role.CUSTOMER
         ));
         log.info("Registration successful for email={}", request.getEmail());
@@ -65,13 +66,14 @@ public class AuthController {
                                                       Authentication authentication) {
         log.info("Admin/manager account creation requested for email={} by principal={}", request.getEmail(), authentication.getName());
         User user = registerUseCase.store(new StoreCommand(
-                0L,
+                null,
                 request.getFirstName(),
                 request.getLastName(),
                 request.getUserName(),
                 request.getEmail(),
                 request.getPhone(),
                 request.getPassword(),
+                request.getConfirmPassword(),
                 parseRole(request.getRole())
         ));
         log.info("Managed account created for email={} by principal={}", user.getEmail(), authentication.getName());
@@ -80,7 +82,10 @@ public class AuthController {
 
     @PostMapping("/logout")
     public ResponseEntity<ApiResponse<Void>> logout(@RequestHeader("Authorization") String authHeader) {
-        String token = authHeader.replace("Bearer ", "");
+        if (!authHeader.startsWith("Bearer ")) {
+            throw new InvalidRequestException("Authorization header must use the Bearer scheme");
+        }
+        String token = authHeader.substring("Bearer ".length());
         log.info("Logout request received");
         logoutUseCase.logout(token);
         log.info("Logout processed successfully");
