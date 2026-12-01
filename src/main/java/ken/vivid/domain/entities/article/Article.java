@@ -87,15 +87,6 @@ public class Article {
                 status, new ArrayList<>(services));
     }
 
-    public Long getId() { return id; }
-    public Long getOrderId() { return orderId; }
-    public ClothingType getClothingType() { return clothingType; }
-    public String getSize() { return size; }
-    public String getFabric() { return fabric; }
-    public String getColor() { return color; }
-    public String getDistinction() { return distinction; }
-    public ArticleStatus getStatus() { return status; }
-
     public List<AppliedService> getServices() {
         return Collections.unmodifiableList(services);
     }
@@ -183,4 +174,13 @@ public class Article {
         }
         return trimmed;
     }
+
+    public Long getId() { return id; }
+    public Long getOrderId() { return orderId; }
+    public ClothingType getClothingType() { return clothingType; }
+    public String getSize() { return size; }
+    public String getFabric() { return fabric; }
+    public String getColor() { return color; }
+    public String getDistinction() { return distinction; }
+    public ArticleStatus getStatus() { return status; }
 }
