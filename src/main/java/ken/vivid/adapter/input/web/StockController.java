@@ -15,7 +15,6 @@ import ken.vivid.application.port.input.product.stock.consumeStock.ConsumeStockC
 import ken.vivid.application.port.input.product.stock.consumeStock.ConsumeStockUseCase;
 import ken.vivid.application.port.input.product.stock.registerStock.RegisterStockCommand;
 import ken.vivid.application.port.input.product.stock.registerStock.RegisterStockEntryUseCase;
-import ken.vivid.application.port.output.product.stock.LoadStock;
 import ken.vivid.domain.entities.User;
 import ken.vivid.domain.exception.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
@@ -38,7 +37,7 @@ public class StockController {
     private final ConsumeStockUseCase consumeStockUseCase;
     private final AdjustStockUseCase adjustStockUseCase;
     private final ListStockProductUseCase listStockProductUseCase;
-    private final LoadStock loadStock;
+    private final GetStockUseCase getStockUseCase;
     private final GetCurrentUserUseCase getCurrentUserUseCase;
 
     @GetMapping("/low")
@@ -55,7 +54,7 @@ public class StockController {
     @GetMapping
     public ResponseEntity<ApiResponse<List<StockDto>>> getAllBatches() {
         log.debug("Request to fetch all stock batches");
-        List<StockDto> batches = loadStock.loadAll().stream()
+        List<StockDto> batches = getStockUseCase.listAllBatches().stream()
                 .map(StockDto::from)
                 .toList();
         log.debug("Returned {} batch(es)", batches.size());
@@ -65,7 +64,7 @@ public class StockController {
     @GetMapping("/product/{productId}/batches")
     public ResponseEntity<ApiResponse<List<StockDto>>> getBatchesByProduct(@PathVariable Long productId) {
         log.debug("Request to fetch stock batches for productId={}", productId);
-        List<StockDto> batches = loadStock.loadAvailableByProductOrderedByExpiration(productId).stream()
+        List<StockDto> batches = getStockUseCase.listAvailableBatchesByProduct(productId).stream()
                 .map(StockDto::from)
                 .toList();
         log.debug("Returned {} batch(es) for productId={}", batches.size(), productId);
@@ -75,7 +74,7 @@ public class StockController {
     @GetMapping("/product/{productId}")
     public ResponseEntity<ApiResponse<StockDto>> getStockByProduct(@PathVariable Long productId) {
         log.debug("Request to fetch current stock for productId={}", productId);
-        List<StockDto> batches = loadStock.loadAvailableByProductOrderedByExpiration(productId).stream()
+        List<StockDto> batches = getStockUseCase.listAvailableBatchesByProduct(productId).stream()
                 .map(StockDto::from)
                 .toList();
         StockDto first = batches.stream().findFirst()
@@ -113,7 +112,7 @@ public class StockController {
         adjustStockUseCase.adjust(new AdjustStockCommand(
                 batchId, actingUser.getId(), request.getNewStockLevel(), request.getNotes()
         ));
-        StockDto updated = loadStock.loadById(batchId)
+        StockDto updated = getStockUseCase.findBatch(batchId)
                 .map(StockDto::from)
                 .orElseThrow(() -> new ResourceNotFoundException("Stock lot not found : " + batchId));
         log.info("Stock batch {} updated successfully", batchId);

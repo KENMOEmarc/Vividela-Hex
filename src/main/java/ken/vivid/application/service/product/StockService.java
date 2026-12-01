@@ -3,6 +3,7 @@ package ken.vivid.application.service.product;
 import ken.vivid.application.port.input.product.stock.adjustStock.AdjustStockCommand;
 import ken.vivid.application.port.input.product.stock.adjustStock.AdjustStockUseCase;
 import ken.vivid.application.port.input.product.stock.consumeStock.ConsumeStockCommand;
+import ken.vivid.application.port.input.product.stock.GetStockUseCase;
 import ken.vivid.application.port.input.product.stock.consumeStock.ConsumeStockUseCase;
 import ken.vivid.application.port.input.product.stock.registerStock.RegisterStockCommand;
 import ken.vivid.application.port.input.product.stock.registerStock.RegisterStockEntryUseCase;
@@ -25,8 +26,9 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Optional;
 
-public class StockService implements RegisterStockEntryUseCase, ConsumeStockUseCase, AdjustStockUseCase {
+public class StockService implements RegisterStockEntryUseCase, ConsumeStockUseCase, AdjustStockUseCase, GetStockUseCase {
 
     private final LoadProduct loadProduct;
     private final LoadStock loadStock;
@@ -130,6 +132,21 @@ public class StockService implements RegisterStockEntryUseCase, ConsumeStockUseC
             );
             saveStockMovement.save(movement);
         }
+    }
+
+    @Override
+    public List<Stock> listAllBatches() {
+        return loadStock.loadAll();
+    }
+
+    @Override
+    public List<Stock> listAvailableBatchesByProduct(Long productId) {
+        return loadStock.loadAvailableByProductOrderedByExpiration(productId);
+    }
+
+    @Override
+    public Optional<Stock> findBatch(Long batchId) {
+        return loadStock.loadById(batchId);
     }
 
     @Override
