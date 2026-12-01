@@ -1,8 +1,8 @@
 package ken.vivid.application.service.product;
 
-import ken.vivid.adapter.exception.product.InsufficientStockException;
+import ken.vivid.domain.exception.product.InsufficientStockException;
 import ken.vivid.domain.entities.product.Stock;
-import ken.vivid.adapter.exception.InvalidRequestException;
+import ken.vivid.domain.exception.InvalidRequestException;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;

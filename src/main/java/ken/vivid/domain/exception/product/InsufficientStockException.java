@@ -1,6 +1,6 @@
-package ken.vivid.adapter.exception.product;
+package ken.vivid.domain.exception.product;
 
-import ken.vivid.adapter.exception.InvalidRequestException;
+import ken.vivid.domain.exception.InvalidRequestException;
 
 public class InsufficientStockException extends InvalidRequestException {
     public InsufficientStockException(String message) {

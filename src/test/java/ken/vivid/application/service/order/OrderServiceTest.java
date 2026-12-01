@@ -1,7 +1,7 @@
 package ken.vivid.application.service.order;
 
-import ken.vivid.adapter.exception.InvalidStateTransitionException;
-import ken.vivid.adapter.exception.ResourceNotFoundException;
+import ken.vivid.domain.exception.InvalidStateTransitionException;
+import ken.vivid.domain.exception.ResourceNotFoundException;
 import ken.vivid.application.port.input.order.createOrder.CreateOrderCommand;
 import ken.vivid.application.port.input.order.updateOrder.UpdateOrderCommand;
 import ken.vivid.application.port.output.order.DeleteOrder;

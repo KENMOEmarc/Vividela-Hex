@@ -17,7 +17,7 @@ import ken.vivid.application.port.input.product.stock.registerStock.RegisterStoc
 import ken.vivid.application.port.input.product.stock.registerStock.RegisterStockEntryUseCase;
 import ken.vivid.application.port.output.product.stock.LoadStock;
 import ken.vivid.domain.entities.User;
-import ken.vivid.adapter.exception.ResourceNotFoundException;
+import ken.vivid.domain.exception.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;

@@ -1,9 +1,9 @@
 package ken.vivid.application.service.payment;
 
-import ken.vivid.adapter.exception.DuplicateResourceException;
-import ken.vivid.adapter.exception.InvalidRequestException;
-import ken.vivid.adapter.exception.InvalidStateTransitionException;
-import ken.vivid.adapter.exception.ResourceNotFoundException;
+import ken.vivid.domain.exception.DuplicateResourceException;
+import ken.vivid.domain.exception.InvalidRequestException;
+import ken.vivid.domain.exception.InvalidStateTransitionException;
+import ken.vivid.domain.exception.ResourceNotFoundException;
 import ken.vivid.adapter.output.persistence.jpaEntities.order.PaymentJpaEntity;
 import ken.vivid.application.port.input.payment.recordPayment.RecordPaymentCommand;
 import ken.vivid.application.port.output.order.LoadOrder;

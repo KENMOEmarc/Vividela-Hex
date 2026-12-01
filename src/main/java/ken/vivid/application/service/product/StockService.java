@@ -11,14 +11,14 @@ import ken.vivid.application.port.output.product.SaveProductRegistration;
 import ken.vivid.application.port.output.product.stock.LoadStock;
 import ken.vivid.application.port.output.product.stock.movement.SaveStockMovement;
 import ken.vivid.application.port.output.product.stock.SaveStock;
-import ken.vivid.adapter.exception.product.InsufficientStockException;
+import ken.vivid.domain.exception.product.InsufficientStockException;
 import ken.vivid.domain.entities.product.Product;
 import ken.vivid.domain.entities.product.ProductRegistration;
 import ken.vivid.domain.entities.product.Stock;
 import ken.vivid.domain.entities.product.StockMovement;
 import ken.vivid.domain.dto.MovementType;
-import ken.vivid.adapter.exception.InvalidRequestException;
-import ken.vivid.adapter.exception.ResourceNotFoundException;
+import ken.vivid.domain.exception.InvalidRequestException;
+import ken.vivid.domain.exception.ResourceNotFoundException;
 
 import java.math.BigDecimal;
 import java.time.Instant;

@@ -1,7 +1,7 @@
 package ken.vivid.application.service.product;
 
-import ken.vivid.adapter.exception.DuplicateResourceException;
-import ken.vivid.adapter.exception.ResourceNotFoundException;
+import ken.vivid.domain.exception.DuplicateResourceException;
+import ken.vivid.domain.exception.ResourceNotFoundException;
 import ken.vivid.application.port.input.product.createProduct.CreateProductCommand;
 import ken.vivid.application.port.input.product.updateUser.UpdateProductCommand;
 import ken.vivid.application.port.output.product.DeleteProduct;

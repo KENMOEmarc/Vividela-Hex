@@ -1,10 +1,10 @@
 package ken.vivid.application.service.auth;
 
-import ken.vivid.adapter.exception.InvalidRequestException;
-import ken.vivid.adapter.exception.ResourceNotFoundException;
-import ken.vivid.adapter.exception.auth.InvalidCredentialsException;
-import ken.vivid.adapter.exception.auth.PasswordMismatchException;
-import ken.vivid.adapter.exception.auth.UserAlreadyExistsException;
+import ken.vivid.domain.exception.InvalidRequestException;
+import ken.vivid.domain.exception.ResourceNotFoundException;
+import ken.vivid.domain.exception.auth.InvalidCredentialsException;
+import ken.vivid.domain.exception.auth.PasswordMismatchException;
+import ken.vivid.domain.exception.auth.UserAlreadyExistsException;
 import ken.vivid.application.port.input.auth.updateUser.ChangePasswordCommand;
 import ken.vivid.application.port.input.auth.updateUser.UpdateCommand;
 import ken.vivid.application.port.output.auth.DeleteUser;

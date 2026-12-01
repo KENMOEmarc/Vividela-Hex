@@ -1,8 +1,8 @@
 package ken.vivid.application.service.product;
 
-import ken.vivid.adapter.exception.InvalidRequestException;
-import ken.vivid.adapter.exception.ResourceNotFoundException;
-import ken.vivid.adapter.exception.product.InsufficientStockException;
+import ken.vivid.domain.exception.InvalidRequestException;
+import ken.vivid.domain.exception.ResourceNotFoundException;
+import ken.vivid.domain.exception.product.InsufficientStockException;
 import ken.vivid.application.port.input.product.stock.adjustStock.AdjustStockCommand;
 import ken.vivid.application.port.input.product.stock.consumeStock.ConsumeStockCommand;
 import ken.vivid.application.port.input.product.stock.registerStock.RegisterStockCommand;

@@ -6,17 +6,17 @@ import ken.vivid.application.port.input.auth.updateUser.ChangePasswordUseCase;
 import ken.vivid.application.port.input.auth.deleteUser.DeleteUserUseCase;
 import ken.vivid.application.port.input.auth.updateUser.UpdateCommand;
 import ken.vivid.application.port.input.auth.updateUser.UpdateUserUseCase;
-import ken.vivid.adapter.exception.auth.InvalidCredentialsException;
-import ken.vivid.adapter.exception.auth.PasswordMismatchException;
-import ken.vivid.adapter.exception.auth.UserAlreadyExistsException;
+import ken.vivid.domain.exception.auth.InvalidCredentialsException;
+import ken.vivid.domain.exception.auth.PasswordMismatchException;
+import ken.vivid.domain.exception.auth.UserAlreadyExistsException;
 import ken.vivid.application.port.output.auth.DeleteUser;
 import ken.vivid.application.port.output.auth.LoadUser;
 import ken.vivid.application.port.output.auth.PasswordEncoder;
 import ken.vivid.application.port.output.auth.SaveUser;
 import ken.vivid.domain.entities.User;
 import ken.vivid.domain.dto.Role;
-import ken.vivid.adapter.exception.InvalidRequestException;
-import ken.vivid.adapter.exception.ResourceNotFoundException;
+import ken.vivid.domain.exception.InvalidRequestException;
+import ken.vivid.domain.exception.ResourceNotFoundException;
 
 import java.util.List;
 

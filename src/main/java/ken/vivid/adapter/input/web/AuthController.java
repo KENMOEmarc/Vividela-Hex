@@ -14,7 +14,7 @@ import ken.vivid.application.port.input.auth.saveUser.StoreCommand;
 import ken.vivid.domain.entities.AuthResult;
 import ken.vivid.domain.entities.User;
 import ken.vivid.domain.dto.Role;
-import ken.vivid.adapter.exception.InvalidRequestException;
+import ken.vivid.domain.exception.InvalidRequestException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
