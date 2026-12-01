@@ -7,6 +7,7 @@ import ken.vivid.domain.exception.ResourceNotFoundException;
 import ken.vivid.application.port.input.payment.*;
 import ken.vivid.application.port.input.payment.recordPayment.RecordPaymentCommand;
 import ken.vivid.application.port.input.payment.recordPayment.RecordPaymentUseCase;
+import ken.vivid.application.port.output.TransactionRunner;
 import ken.vivid.application.port.output.order.LoadOrder;
 import ken.vivid.application.port.output.order.SaveOrder;
 import ken.vivid.application.port.output.payment.LoadPayment;
@@ -52,8 +53,10 @@ public class PaymentService implements RecordPaymentUseCase, ConfirmPaymentUseCa
     private final LoadOrder loadOrder;
     private final SaveOrder saveOrder;
     private final Clock clock;
+    private final TransactionRunner transactionRunner;
 
-    public PaymentService(LoadPayment loadPayment, SavePayment savePayment, LoadOrder loadOrder, SaveOrder saveOrder, Clock clock) {
+    public PaymentService(LoadPayment loadPayment, SavePayment savePayment, LoadOrder loadOrder, SaveOrder saveOrder, Clock clock, TransactionRunner transactionRunner) {
+        this.transactionRunner = transactionRunner;
         this.clock = clock;
         this.loadPayment = loadPayment;
         this.savePayment = savePayment;
@@ -111,11 +114,11 @@ public class PaymentService implements RecordPaymentUseCase, ConfirmPaymentUseCa
         }
 
         payment.markCompleted(clock.instant());
-        Payment saved = savePayment.save(payment);
-
-        reconcileOrderPaymentStatus(payment.getOrderId());
-
-        return saved;
+        return transactionRunner.inTransaction(() -> {
+            Payment saved = savePayment.save(payment);
+            reconcileOrderPaymentStatus(payment.getOrderId());
+            return saved;
+        });
     }
 
     @Override

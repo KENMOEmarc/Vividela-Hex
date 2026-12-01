@@ -1,10 +1,12 @@
 package ken.vivid.application.service.payment;
 
+import ken.vivid.support.DirectTransactionRunner;
 import ken.vivid.domain.exception.DuplicateResourceException;
 import ken.vivid.domain.exception.InvalidRequestException;
 import ken.vivid.domain.exception.InvalidStateTransitionException;
 import ken.vivid.domain.exception.ResourceNotFoundException;
 import ken.vivid.application.port.input.payment.recordPayment.RecordPaymentCommand;
+import ken.vivid.application.port.output.TransactionRunner;
 import ken.vivid.application.port.output.order.LoadOrder;
 import ken.vivid.application.port.output.order.SaveOrder;
 import ken.vivid.application.port.output.payment.LoadPayment;
@@ -56,6 +58,8 @@ class PaymentServiceTest {
 
     @Spy
     private Clock clock = Clock.fixed(Instant.parse("2025-01-01T10:00:00Z"), ZoneOffset.UTC);
+    @Spy
+    private TransactionRunner transactionRunner = new DirectTransactionRunner();
 
     @InjectMocks
     private PaymentService paymentService;

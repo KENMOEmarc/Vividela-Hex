@@ -4,6 +4,7 @@ import ken.vivid.application.port.output.article.DeleteArticle;
 import ken.vivid.application.port.output.article.LoadArticle;
 import ken.vivid.application.port.output.article.SaveArticle;
 import ken.vivid.application.port.output.auth.*;
+import ken.vivid.application.port.output.TransactionRunner;
 import ken.vivid.application.port.output.payment.LoadPayment;
 import ken.vivid.application.port.output.payment.SavePayment;
 import ken.vivid.application.port.output.product.*;
@@ -76,9 +77,10 @@ public class AppConfig {
                                      SaveProductRegistration saveProductRegistration,
                                      SaveStockMovement saveStockMovement,
                                      StockAllocationPolicy stockAllocationPolicy,
-                                     Clock clock) {
+                                     Clock clock,
+                                     TransactionRunner transactionRunner) {
         return new StockService(loadProduct, loadStock, saveStock, saveProductRegistration,
-                saveStockMovement, stockAllocationPolicy, clock);
+                saveStockMovement, stockAllocationPolicy, clock, transactionRunner);
     }
 
     @Bean
@@ -88,8 +90,9 @@ public class AppConfig {
 
     @Bean
     public PaymentService paymentService(LoadPayment loadPayment, SavePayment savePayment,
-                                         LoadOrder loadOrder, SaveOrder saveOrder, Clock clock) {
-        return new PaymentService(loadPayment, savePayment, loadOrder, saveOrder, clock);
+                                         LoadOrder loadOrder, SaveOrder saveOrder, Clock clock,
+                                         TransactionRunner transactionRunner) {
+        return new PaymentService(loadPayment, savePayment, loadOrder, saveOrder, clock, transactionRunner);
     }
 
     @Bean

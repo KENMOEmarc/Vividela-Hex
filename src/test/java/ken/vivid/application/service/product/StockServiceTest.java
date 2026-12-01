@@ -6,6 +6,8 @@ import ken.vivid.domain.exception.product.InsufficientStockException;
 import ken.vivid.application.port.input.product.stock.adjustStock.AdjustStockCommand;
 import ken.vivid.application.port.input.product.stock.consumeStock.ConsumeStockCommand;
 import ken.vivid.application.port.input.product.stock.registerStock.RegisterStockCommand;
+import ken.vivid.application.port.output.TransactionRunner;
+import ken.vivid.support.DirectTransactionRunner;
 import ken.vivid.application.port.output.product.LoadProduct;
 import ken.vivid.application.port.output.product.SaveProductRegistration;
 import ken.vivid.application.port.output.product.stock.LoadStock;
@@ -68,6 +70,8 @@ class StockServiceTest {
 
     @Spy
     private Clock clock = Clock.fixed(Instant.parse("2025-01-01T10:00:00Z"), ZoneOffset.UTC);
+    @Spy
+    private TransactionRunner transactionRunner = new DirectTransactionRunner();
 
     @InjectMocks
     private StockService stockService;

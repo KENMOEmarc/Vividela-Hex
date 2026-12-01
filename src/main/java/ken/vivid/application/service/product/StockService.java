@@ -7,6 +7,7 @@ import ken.vivid.application.port.input.product.stock.GetStockUseCase;
 import ken.vivid.application.port.input.product.stock.consumeStock.ConsumeStockUseCase;
 import ken.vivid.application.port.input.product.stock.registerStock.RegisterStockCommand;
 import ken.vivid.application.port.input.product.stock.registerStock.RegisterStockEntryUseCase;
+import ken.vivid.application.port.output.TransactionRunner;
 import ken.vivid.application.port.output.product.LoadProduct;
 import ken.vivid.application.port.output.product.SaveProductRegistration;
 import ken.vivid.application.port.output.product.stock.LoadStock;
@@ -37,8 +38,10 @@ public class StockService implements RegisterStockEntryUseCase, ConsumeStockUseC
     private final SaveStockMovement saveStockMovement;
     private final StockAllocationPolicy stockAllocationPolicy;
     private final Clock clock;
+    private final TransactionRunner transactionRunner;
 
-    public StockService(LoadProduct loadProduct, LoadStock loadStock, SaveStock saveStock, SaveProductRegistration saveProductRegistration, SaveStockMovement saveStockMovement, StockAllocationPolicy stockAllocationPolicy, Clock clock) {
+    public StockService(LoadProduct loadProduct, LoadStock loadStock, SaveStock saveStock, SaveProductRegistration saveProductRegistration, SaveStockMovement saveStockMovement, StockAllocationPolicy stockAllocationPolicy, Clock clock, TransactionRunner transactionRunner) {
+        this.transactionRunner = transactionRunner;
         this.loadProduct = loadProduct;
         this.loadStock = loadStock;
         this.saveStock = saveStock;
@@ -116,22 +119,24 @@ public class StockService implements RegisterStockEntryUseCase, ConsumeStockUseC
         Instant now = clock.instant();
         String notes = appendReference(command.notes(), "Consumption for product " + command.productId());
 
-        for (StockAllocationPolicy.Allocation allocation : allocations) {
-            Stock lot = allocation.stock();
-            lot.setQuantity(lot.getQuantity().subtract(allocation.quantityToConsume()));
-            lot.setUpdatedAt(now);
-            saveStock.save(lot);
+        transactionRunner.inTransaction(() -> {
+            for (StockAllocationPolicy.Allocation allocation : allocations) {
+                Stock lot = allocation.stock();
+                lot.setQuantity(lot.getQuantity().subtract(allocation.quantityToConsume()));
+                lot.setUpdatedAt(now);
+                saveStock.save(lot);
 
-            StockMovement movement = StockMovement.createStockMovement(
-                    lot.getId(),
-                    command.actingUserId(),
-                    allocation.quantityToConsume(),
-                    MovementType.CONSUMPTION,
-                    notes,
-                    now
-            );
-            saveStockMovement.save(movement);
-        }
+                StockMovement movement = StockMovement.createStockMovement(
+                        lot.getId(),
+                        command.actingUserId(),
+                        allocation.quantityToConsume(),
+                        MovementType.CONSUMPTION,
+                        notes,
+                        now
+                );
+                saveStockMovement.save(movement);
+            }
+        });
     }
 
     @Override
