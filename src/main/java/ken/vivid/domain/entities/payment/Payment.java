@@ -38,7 +38,24 @@ public class Payment {
         this.updatedAt = updatedAt;
     }
 
-    public static Payment create(Long id, Long orderId, PaymentMethodType paymentMethod, BigDecimal amount,
+    public static Payment create(Long orderId, PaymentMethodType paymentMethod, BigDecimal amount,
+                                 String payerPhone, String transactionReference, PaymentStatus status,
+                                 Instant paidAt, Long createdBy, Instant createdAt, Instant updatedAt) {
+        return build(null, orderId, paymentMethod, amount, payerPhone, transactionReference,
+                status, paidAt, createdBy, createdAt, updatedAt);
+    }
+
+    public static Payment restore(Long id, Long orderId, PaymentMethodType paymentMethod, BigDecimal amount,
+                                  String payerPhone, String transactionReference, PaymentStatus status,
+                                  Instant paidAt, Long createdBy, Instant createdAt, Instant updatedAt) {
+        if (id == null) {
+            throw new IllegalArgumentException("Payment ID cannot be null");
+        }
+        return build(id, orderId, paymentMethod, amount, payerPhone, transactionReference,
+                status, paidAt, createdBy, createdAt, updatedAt);
+    }
+
+    private static Payment build(Long id, Long orderId, PaymentMethodType paymentMethod, BigDecimal amount,
                                  String payerPhone, String transactionReference, PaymentStatus status,
                                  Instant paidAt, Long createdBy, Instant createdAt, Instant updatedAt) {
         if (orderId == null || paymentMethod == null || amount == null || status == null) {
@@ -73,8 +90,10 @@ public class Payment {
      * application service, which is where {@code InvalidStateTransitionException}
      * is thrown.
      */
-    public void markCompleted() {
+    public void markCompleted(Instant collectedAt) {
         this.status = PaymentStatus.COMPLETED;
+        this.paidAt = collectedAt;
+        this.updatedAt = collectedAt;
     }
 
     /** Marks this payment as failed (e.g. bounced check, cancelled mobile payment). */

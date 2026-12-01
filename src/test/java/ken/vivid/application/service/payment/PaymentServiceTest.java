@@ -152,6 +152,7 @@ class PaymentServiceTest {
             assertThat(saved.getAmount()).isEqualByComparingTo("25.00");
             assertThat(saved.getTransactionReference()).isEqualTo("ref-1");
             assertThat(captor.getValue()).isSameAs(saved);
+            assertThat(captor.getValue().getId()).isNull();
         }
     }
 
@@ -257,7 +258,7 @@ class PaymentServiceTest {
 
     private Payment aPayment(Long id, Long orderId, PaymentStatus status) {
         Instant now = Instant.now();
-        return Payment.create(id, orderId, PaymentMethodType.CASH, new BigDecimal("100.00"),
+        return Payment.restore(id, orderId, PaymentMethodType.CASH, new BigDecimal("100.00"),
                 "555-0100", "ref-" + id, status, now, 8L, now, now);
     }
 }

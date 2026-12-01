@@ -24,11 +24,9 @@ public class PaymentJpaEntity {
     @Column(name = "order_id", nullable = false)
     private Long orderId;
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "payment_method_type")
     private PaymentMethodType paymentMethodType;
-
-    @Column(name = "payment_date")
-    private Instant paymentDate;
 
     @Column(name = "amount", precision = 10, scale = 2)
     private BigDecimal amount;
@@ -39,6 +37,7 @@ public class PaymentJpaEntity {
     @Column(name = "transaction_reference")
     private String transactionReference;
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "status")
     private PaymentStatus status;
 
@@ -53,10 +52,4 @@ public class PaymentJpaEntity {
 
     @Column(name = "updated_at")
     private Instant updatedAt;
-
-    @PrePersist
-    private  void beforeInsert() {
-        Instant now = Instant.now();
-        this.paidAt = now;
-    }
 }

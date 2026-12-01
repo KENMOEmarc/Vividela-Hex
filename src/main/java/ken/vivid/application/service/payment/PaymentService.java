@@ -95,7 +95,7 @@ public class PaymentService implements RecordPaymentUseCase, ConfirmPaymentUseCa
                             + " remaining out of a net total of " + netAmountDue + ")");
         }
 
-        Payment payment = Payment.create(order.getId(), command.orderId(),command.paymentMethod(), command.amount(),
+        Payment payment = Payment.create(order.getId(), command.paymentMethod(), command.amount(),
                 command.payerPhone(), command.transactionReference(), PaymentStatus.PENDING,
                 clock.instant(), command.actingUserId(), clock.instant(), clock.instant());
 
@@ -110,7 +110,7 @@ public class PaymentService implements RecordPaymentUseCase, ConfirmPaymentUseCa
                     "Only a PENDING payment can be confirmed (current status: " + payment.getStatus() + ")");
         }
 
-        payment.markCompleted();
+        payment.markCompleted(clock.instant());
         Payment saved = savePayment.save(payment);
 
         reconcileOrderPaymentStatus(payment.getOrderId());
