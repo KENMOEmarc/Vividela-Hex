@@ -2,6 +2,10 @@ package ken.vivid.adapter.output.persistence.adapter.article;
 
 import ken.vivid.adapter.output.persistence.jpaEntities.article.ServicePriceJpaEntity;
 import ken.vivid.adapter.output.persistence.jpaRepositories.article.ServicePriceJpaRepository;
+import ken.vivid.application.port.output.serviceprice.DeleteServicePrice;
+import ken.vivid.application.port.output.serviceprice.LoadServicePrice;
+import ken.vivid.application.port.output.serviceprice.LoadServicePriceCatalog;
+import ken.vivid.application.port.output.serviceprice.SaveServicePrice;
 import ken.vivid.domain.dto.ClothingType;
 import ken.vivid.domain.dto.ServiceType;
 import ken.vivid.domain.entities.service.ServicePrice;
@@ -14,10 +18,8 @@ import java.util.Optional;
 
 @Component
 @RequiredArgsConstructor
-public class ServicePricePersistenceAdapter implements ken.vivid.application.port.output.serviceprice.LoadServicePrice,
-        ken.vivid.application.port.output.serviceprice.LoadServicePriceCatalog,
-        ken.vivid.application.port.output.serviceprice.SaveServicePrice,
-        ken.vivid.application.port.output.serviceprice.DeleteServicePrice {
+public class ServicePricePersistenceAdapter implements LoadServicePrice,
+        LoadServicePriceCatalog, SaveServicePrice, DeleteServicePrice {
 
     private final ServicePriceJpaRepository jpaRepository;
 
@@ -28,12 +30,12 @@ public class ServicePricePersistenceAdapter implements ken.vivid.application.por
     }
 
     @Override
-    public Optional<ken.vivid.domain.entities.service.ServicePrice> loadById(Long id) {
+    public Optional<ServicePrice> loadById(Long id) {
         return jpaRepository.findById(id).map(this::toDomain);
     }
 
     @Override
-    public List<ken.vivid.domain.entities.service.ServicePrice> loadAll() {
+    public List<ServicePrice> loadAll() {
         return jpaRepository.findAll().stream().map(this::toDomain).toList();
     }
 
@@ -46,7 +48,7 @@ public class ServicePricePersistenceAdapter implements ken.vivid.application.por
     }
 
     @Override
-    public List<ken.vivid.domain.entities.service.ServicePrice> loadByClothingType(ClothingType clothingType) {
+    public List<ServicePrice> loadByClothingType(ClothingType clothingType) {
         return jpaRepository.findAll().stream()
                 .filter(entity -> entity.getClothingType() == clothingType)
                 .map(this::toDomain)
@@ -61,7 +63,7 @@ public class ServicePricePersistenceAdapter implements ken.vivid.application.por
     }
 
     @Override
-    public ken.vivid.domain.entities.service.ServicePrice save(ken.vivid.domain.entities.service.ServicePrice servicePrice) {
+    public ServicePrice save(ServicePrice servicePrice) {
         ServicePriceJpaEntity entity = toEntity(servicePrice);
         return toDomain(jpaRepository.save(entity));
     }
@@ -71,8 +73,8 @@ public class ServicePricePersistenceAdapter implements ken.vivid.application.por
         jpaRepository.deleteById(id);
     }
 
-    private ken.vivid.domain.entities.service.ServicePrice toDomain(ServicePriceJpaEntity entity) {
-        return ken.vivid.domain.entities.service.ServicePrice.create(
+    private ServicePrice toDomain(ServicePriceJpaEntity entity) {
+        return ServicePrice.create(
                 entity.getId(),
                 entity.getClothingType(),
                 entity.getService(),
@@ -80,7 +82,7 @@ public class ServicePricePersistenceAdapter implements ken.vivid.application.por
                 entity.isActive());
     }
 
-    private ServicePriceJpaEntity toEntity(ken.vivid.domain.entities.service.ServicePrice servicePrice) {
+    private ServicePriceJpaEntity toEntity(ServicePrice servicePrice) {
         return ServicePriceJpaEntity.builder()
                 .id(servicePrice.getId())
                 .clothingType(servicePrice.getClothingType())
