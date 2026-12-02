@@ -40,7 +40,8 @@ public class GlobalExceptionHandler {
             PasswordMismatchException.class, HttpStatus.BAD_REQUEST,
             InvalidCredentialsException.class, HttpStatus.UNAUTHORIZED,
             InvalidStateTransitionException.class, HttpStatus.CONFLICT,
-            InsufficientStockException.class, HttpStatus.CONFLICT
+            InsufficientStockException.class, HttpStatus.CONFLICT,
+            ForbiddenOperationException.class, HttpStatus.FORBIDDEN
     );
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

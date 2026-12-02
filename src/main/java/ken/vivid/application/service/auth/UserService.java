@@ -14,6 +14,7 @@ import ken.vivid.application.port.output.auth.PasswordEncoder;
 import ken.vivid.application.port.output.auth.SaveUser;
 import ken.vivid.domain.entities.User;
 import ken.vivid.domain.dto.Role;
+import ken.vivid.domain.exception.ForbiddenOperationException;
 import ken.vivid.domain.exception.InvalidRequestException;
 import ken.vivid.domain.exception.ResourceNotFoundException;
 
@@ -54,6 +55,9 @@ public class UserService implements GetUsersUseCase, UpdateUserUseCase,
         User target = loadUser.loadById(command.targetUserId())
                 .orElseThrow(() -> new ResourceNotFoundException("User not found : " + command.targetUserId()));
 
+        if (command.actingUserRole() == Role.MANAGER && target.getRole() == Role.ADMIN) {
+            throw new ForbiddenOperationException("A manager cannot modify an administrator account");
+        }
         if (!target.getEmail().equalsIgnoreCase(email) && loadUser.existsByEmail(email)) {
             throw new UserAlreadyExistsException("This email is already in use : " + email);
         }

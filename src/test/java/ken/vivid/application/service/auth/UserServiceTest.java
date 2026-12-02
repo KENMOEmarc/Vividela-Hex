@@ -1,5 +1,6 @@
 package ken.vivid.application.service.auth;
 
+import ken.vivid.domain.exception.ForbiddenOperationException;
 import ken.vivid.domain.exception.InvalidRequestException;
 import ken.vivid.domain.exception.ResourceNotFoundException;
 import ken.vivid.domain.exception.auth.InvalidCredentialsException;
@@ -151,6 +152,19 @@ class UserServiceTest {
             assertThat(updated.getRole()).isEqualTo(Role.EMPLOYEE);
             assertThat(updated.getPassword()).isEqualTo("existingHash");
             verifyNoInteractions(passwordEncoder);
+        }
+
+        @Test
+        @DisplayName("Forbids a manager from modifying an administrator")
+        void updateShouldForbidManagerToModifyAdmin() {
+            User admin = aUser().withId(1L).withRole(Role.ADMIN).build();
+            given(loadUser.loadById(1L)).willReturn(Optional.of(admin));
+
+            assertThatThrownBy(() -> userService.update(new UpdateCommand(1L, Role.MANAGER, "Marc", "Kemgang",
+                    "mkemgang", "marc@vividela.cm", "690000000")))
+                    .isInstanceOf(ForbiddenOperationException.class);
+
+            verifyNoInteractions(saveUser);
         }
 
         @Test
