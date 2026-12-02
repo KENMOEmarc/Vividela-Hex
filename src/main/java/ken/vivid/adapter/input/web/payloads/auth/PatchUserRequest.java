@@ -2,6 +2,7 @@ package ken.vivid.adapter.input.web.payloads.auth;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import ken.vivid.domain.dto.Role;
@@ -38,6 +39,6 @@ public class PatchUserRequest {
     @Size(max = 100, message = "The last name cannot exceed 100 characters")
     private String lastName;
 
-    @NotBlank
+    @NotNull(message = "The role is required")
     private Role role;
 }
