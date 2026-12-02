@@ -60,25 +60,25 @@ public class AuthController {
         return ResponseEntity.ok(ApiResponse.success("Account created successfully", LoginResponse.from(result)));
     }
 
-    @PostMapping("/store")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
-    public ResponseEntity<ApiResponse<UserDto>> store(@Valid @RequestBody RegisterRequest request,
-                                                      Authentication authentication) {
-        log.info("Admin/manager account creation requested for email={} by principal={}", request.getEmail(), authentication.getName());
-        User user = registerUseCase.store(new StoreCommand(
-                null,
-                request.getFirstName(),
-                request.getLastName(),
-                request.getUserName(),
-                request.getEmail(),
-                request.getPhone(),
-                request.getPassword(),
-                request.getConfirmPassword(),
-                parseRole(request.getRole())
-        ));
-        log.info("Managed account created for email={} by principal={}", user.getEmail(), authentication.getName());
-        return ResponseEntity.ok(ApiResponse.success("Account created successfully", UserDto.from(user)));
-    }
+//    @PostMapping("/store")
+//    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+//    public ResponseEntity<ApiResponse<UserDto>> store(@Valid @RequestBody RegisterRequest request,
+//                                                      Authentication authentication) {
+//        log.info("Admin/manager account creation requested for email={} by principal={}", request.getEmail(), authentication.getName());
+//        User user = registerUseCase.store(new StoreCommand(
+//                null,
+//                request.getFirstName(),
+//                request.getLastName(),
+//                request.getUserName(),
+//                request.getEmail(),
+//                request.getPhone(),
+//                request.getPassword(),
+//                request.getConfirmPassword(),
+//                parseRole(request.getRole())
+//        ));
+//        log.info("Managed account created for email={} by principal={}", user.getEmail(), authentication.getName());
+//        return ResponseEntity.ok(ApiResponse.success("Account created successfully", UserDto.from(user)));
+//    }
 
     @PostMapping("/logout")
     public ResponseEntity<ApiResponse<Void>> logout(
@@ -94,16 +94,5 @@ public class AuthController {
         logoutUseCase.logout(token);
         log.info("Logout processed successfully");
         return ResponseEntity.ok(ApiResponse.success("Logout successful"));
-    }
-
-    private Role parseRole(String role) {
-        if (role == null || role.isBlank()) {
-            throw new InvalidRequestException("The role is required for creating an account via this endpoint");
-        }
-        try {
-            return Role.valueOf(role.trim().toUpperCase());
-        } catch (IllegalArgumentException e) {
-            throw new InvalidRequestException("Invalid role : " + role);
-        }
     }
 }

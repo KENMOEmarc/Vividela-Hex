@@ -5,14 +5,19 @@ import ken.vivid.adapter.input.web.dto.UserDto;
 import ken.vivid.adapter.input.web.payloads.ApiResponse;
 import ken.vivid.adapter.input.web.payloads.auth.ChangePasswordRequest;
 import ken.vivid.adapter.input.web.payloads.auth.PatchUserRequest;
+import ken.vivid.adapter.input.web.payloads.auth.RegisterRequest;
 import ken.vivid.adapter.input.web.payloads.auth.UpdateUserRequest;
 import ken.vivid.application.port.input.auth.GetUsersUseCase;
+import ken.vivid.application.port.input.auth.saveUser.RegisterUseCase;
+import ken.vivid.application.port.input.auth.saveUser.StoreCommand;
 import ken.vivid.application.port.input.auth.updateUser.*;
 import ken.vivid.application.port.input.auth.deleteUser.DeleteUserUseCase;
 import ken.vivid.application.port.input.auth.GetCurrentUserUseCase;
 import ken.vivid.application.port.input.auth.activation.ActivateUserUseCase;
 import ken.vivid.application.port.input.auth.activation.DeactivateUserUseCase;
+import ken.vivid.domain.dto.Role;
 import ken.vivid.domain.entities.User;
+import ken.vivid.domain.exception.InvalidRequestException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
@@ -31,6 +36,7 @@ public class UserController {
 
     private final GetCurrentUserUseCase getCurrentUserUseCase;
     private final GetUsersUseCase getUsersUseCase;
+    private final RegisterUseCase registerUseCase;
     private final UpdateUserUseCase updateUserUseCase;
     private final DeleteUserUseCase deleteUserUseCase;
     private final ChangePasswordUseCase changePasswordUseCase;
@@ -61,6 +67,26 @@ public class UserController {
         List<User> customers = getUsersUseCase.getAllCustomers();
         List<UserDto> customerDtos = customers.stream().map(UserDto::from).toList();
         return ResponseEntity.ok(ApiResponse.success("All customers", customerDtos));
+    }
+
+    @PostMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    public ResponseEntity<ApiResponse<UserDto>> store(@Valid @RequestBody RegisterRequest request,
+                                                      Authentication authentication) {
+        log.info("Admin/manager account creation requested for email={} by principal={}", request.getEmail(), authentication.getName());
+        User user = registerUseCase.store(new StoreCommand(
+                null,
+                request.getFirstName(),
+                request.getLastName(),
+                request.getUserName(),
+                request.getEmail(),
+                request.getPhone(),
+                request.getPassword(),
+                request.getConfirmPassword(),
+                parseRole(request.getRole())
+        ));
+        log.info("Managed account created for email={} by principal={}", user.getEmail(), authentication.getName());
+        return ResponseEntity.ok(ApiResponse.success("Account created successfully", UserDto.from(user)));
     }
 
 
@@ -147,6 +173,17 @@ public class UserController {
         User deactivated = deactivateUserUseCase.deactivate(id);
         log.info("User {} deactivated successfully", id);
         return ResponseEntity.ok(ApiResponse.success("Utilisateur désactivé", UserDto.from(deactivated)));
+    }
+
+    private Role parseRole(String role) {
+        if (role == null || role.isBlank()) {
+            throw new InvalidRequestException("The role is required for creating an account via this endpoint");
+        }
+        try {
+            return Role.valueOf(role.trim().toUpperCase());
+        } catch (IllegalArgumentException e) {
+            throw new InvalidRequestException("Invalid role : " + role);
+        }
     }
 
 }
