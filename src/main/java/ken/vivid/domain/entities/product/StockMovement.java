@@ -55,8 +55,8 @@ public class StockMovement {
         if (notes == null || notes.isBlank()) {
             throw new IllegalArgumentException("Notes cannot be null or blank");
         }
-        if (movementDate == null || movementDate.isAfter(Instant.now())) {
-            throw new IllegalArgumentException("Movement date cannot be null or in the future");
+        if (movementDate == null) {
+            throw new IllegalArgumentException("Movement date cannot be null");
         }
 
         return new StockMovement(id, stockId, userId, quantity, movementType, notes, movementDate);

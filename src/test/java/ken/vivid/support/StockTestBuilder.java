@@ -2,22 +2,11 @@ package ken.vivid.support;
 
 import ken.vivid.domain.entities.product.Stock;
 
-import java.lang.reflect.Field;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 
-/**
- * Test builder for {@link Stock} (stock batch).
- * <p>
- * Warning: {@code Stock.createStock} throws a {@code NullPointerException} if
- * {@code expirationDate} is null (call to {@code expirationDate.isBefore(...)}
- * without null checking). The builder therefore always provides a valid
- * expiration date by default, and {@link #withoutExpirationDate()} forces the
- * field to null via reflection: this is the only way to build a batch
- * "without expiration" and to cover the {@code nullsLast} branch of
- * {@code StockAllocationPolicy}.
- */
+/** Test builder for {@link Stock} (stock batch). */
 public final class StockTestBuilder {
 
     private Long id = 1L;
@@ -27,7 +16,6 @@ public final class StockTestBuilder {
     private Instant entryDate = Instant.now().minus(1, ChronoUnit.DAYS);
     private Instant updatedAt = Instant.now();
     private Instant expirationDate = Instant.now().plus(30, ChronoUnit.DAYS);
-    private boolean withoutExpirationDate = false;
 
     private StockTestBuilder() {
     }
@@ -72,36 +60,21 @@ public final class StockTestBuilder {
 
     public StockTestBuilder withExpirationDate(Instant expirationDate) {
         this.expirationDate = expirationDate;
-        this.withoutExpirationDate = false;
         return this;
     }
 
-    /** Batch without expiration date (field forced to null, see class javadoc). */
     public StockTestBuilder withoutExpirationDate() {
-        this.withoutExpirationDate = true;
+        this.expirationDate = null;
         return this;
     }
+
     public StockTestBuilder expiringInDays(int i) {
         expirationDate = expirationDate.plus(i, ChronoUnit.DAYS);
         return this;
     }
 
     public Stock build() {
-        Stock stock = Stock.restoreStock(id, productId, quantity, updatedAt, entryDate, unitPrice, expirationDate, updatedAt);
-        if (withoutExpirationDate) {
-            forceFieldToNull(stock, "expirationDate");
-        }
-        return stock;
+        return Stock.restoreStock(id, productId, quantity, updatedAt, entryDate,
+                unitPrice, expirationDate, updatedAt);
     }
-
-    private static void forceFieldToNull(Stock stock, String fieldName) {
-        try {
-            Field field = Stock.class.getDeclaredField(fieldName);
-            field.setAccessible(true);
-            field.set(stock, null);
-        } catch (ReflectiveOperationException e) {
-            throw new IllegalStateException("Unable to force field " + fieldName + " to null", e);
-        }
-    }
-
 }

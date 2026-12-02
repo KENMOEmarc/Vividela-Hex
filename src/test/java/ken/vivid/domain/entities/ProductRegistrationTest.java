@@ -108,16 +108,15 @@ class ProductRegistrationTest {
     }
 
     @Test
-    @DisplayName("Rejects a null or future registration date")
-    void createProductRegistrationShouldRejectNullOrFutureRegisteredAt() {
+    @DisplayName("Rejects a null registration date")
+    void createProductRegistrationShouldRejectNullRegisteredAt() {
         assertThatThrownBy(() -> ProductRegistration.createProductRegistration(42L, 7L,
                 BigDecimal.ONE, RegistrationType.IN, "note", null))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Registered at");
 
-        assertThatThrownBy(() -> ProductRegistration.createProductRegistration(42L, 7L,
-                BigDecimal.ONE, RegistrationType.IN, "note", Instant.now().plusSeconds(3600)))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("Registered at");
+        ProductRegistration registration = ProductRegistration.createProductRegistration(42L, 7L,
+                BigDecimal.ONE, RegistrationType.IN, "note", Instant.now().plusSeconds(3600));
+        assertThat(registration.getRegisteredAt()).isAfter(NOW);
     }
 }

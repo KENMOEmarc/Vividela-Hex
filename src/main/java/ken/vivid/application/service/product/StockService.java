@@ -71,28 +71,23 @@ public class StockService implements RegisterStockEntryUseCase, ConsumeStockUseC
                 command.expirationDate() == null ? null : command.expirationDate().atStartOfDay(ZoneOffset.UTC).toInstant()
         );
 
-        Stock savedLot = saveStock.save(newLot);
+        Stock savedLot = transactionRunner.inTransaction(() -> {
+            Stock lot = saveStock.save(newLot);
 
-        String registrationNotes = command.notes() == null || command.notes().isBlank() ? "Stock entry" : command.notes();
-        ProductRegistration registration = ProductRegistration.createProductRegistration(
-                product.getId(),
-                command.employeeUserId(),
-                command.quantity(),
-                command.registrationType(),
-                registrationNotes,
-                command.entryDate()== null ? now : command.entryDate()
-        );
-        saveProductRegistration.save(registration);
+            String registrationNotes = command.notes() == null || command.notes().isBlank()
+                    ? "Stock entry" : command.notes();
+            ProductRegistration registration = ProductRegistration.createProductRegistration(
+                    product.getId(), command.employeeUserId(), command.quantity(),
+                    command.registrationType(), registrationNotes,
+                    command.entryDate() == null ? now : command.entryDate());
+            saveProductRegistration.save(registration);
 
-        StockMovement movement = StockMovement.createStockMovement(
-                savedLot.getId(),
-                command.employeeUserId(),
-                command.quantity(),
-                MovementType.RESTOCK,
-                registrationNotes,
-                now
-        );
-        saveStockMovement.save(movement);
+            StockMovement movement = StockMovement.createStockMovement(
+                    lot.getId(), command.employeeUserId(), command.quantity(),
+                    MovementType.RESTOCK, registrationNotes, now);
+            saveStockMovement.save(movement);
+            return lot;
+        });
 
         return savedLot;
     }
@@ -171,19 +166,21 @@ public class StockService implements RegisterStockEntryUseCase, ConsumeStockUseC
         }
 
         Instant now = clock.instant();
-        stock.setQuantity(command.newStockLevel());
-        stock.setUpdatedAt(now);
-        saveStock.save(stock);
+        transactionRunner.inTransaction(() -> {
+            stock.setQuantity(command.newStockLevel());
+            stock.setUpdatedAt(now);
+            saveStock.save(stock);
 
-        StockMovement movement = StockMovement.createStockMovement(
-                stock.getId(),
-                command.actingUserId(),
-                delta.abs(),
-                MovementType.ADJUSTMENT,
-                command.notes(),
-                now
-        );
-        saveStockMovement.save(movement);
+            StockMovement movement = StockMovement.createStockMovement(
+                    stock.getId(),
+                    command.actingUserId(),
+                    delta.abs(),
+                    MovementType.ADJUSTMENT,
+                    command.notes() == null || command.notes().isBlank() ? "Stock adjustment" : command.notes(),
+                    now
+            );
+            saveStockMovement.save(movement);
+        });
     }
 
     private String appendReference(String notes, String reference) {

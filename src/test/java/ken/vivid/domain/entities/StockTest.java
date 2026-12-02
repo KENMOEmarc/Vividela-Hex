@@ -98,11 +98,11 @@ class StockTest {
     }
 
     @Test
-    @DisplayName("Rejects a null expiration date")
-    void createStockShouldRejectNullExpirationDate() {
-        assertThatThrownBy(() -> StockTestBuilder.aBatch().withExpirationDate(null).build())
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("Expiration date cannot be null");
+    @DisplayName("Accepts a null expiration date")
+    void createStockShouldAcceptNullExpirationDate() {
+        Stock batch = StockTestBuilder.aBatch().withExpirationDate(null).build();
+
+        assertThat(batch.getExpirationDate()).isNull();
     }
 
     @Test

@@ -106,15 +106,6 @@ class StockMovementTest {
     }
 
     @Test
-    @DisplayName("Rejects a movement date in the future")
-    void createStockMovementShouldRejectFutureMovementDate() {
-        assertThatThrownBy(() -> StockMovement.createStockMovement(10L, 99L,
-                BigDecimal.ONE, MovementType.ADJUSTMENT, "note", Instant.now().plusSeconds(3600)))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("Movement date");
-    }
-
-    @Test
     @DisplayName("Rejects a null movement date")
     void createStockMovementShouldRejectNullMovementDate() {
         assertThatThrownBy(() -> StockMovement.createStockMovement(10L, 99L,

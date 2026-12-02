@@ -55,8 +55,8 @@ public class ProductRegistration {
         if (notes == null || notes.trim().isEmpty()) {
             throw new IllegalArgumentException("Notes cannot be null or empty");
         }
-        if (registeredAt == null || registeredAt.isAfter(Instant.now())) {
-            throw new IllegalArgumentException("Registered at date cannot be null or in the future");
+        if (registeredAt == null) {
+            throw new IllegalArgumentException("Registered at date cannot be null");
         }
 
         return new ProductRegistration(id, productId, employeeUserId, quantity, registrationType, notes, registeredAt);

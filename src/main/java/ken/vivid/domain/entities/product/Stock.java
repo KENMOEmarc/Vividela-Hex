@@ -25,9 +25,10 @@ public class Stock {
         this.createdAt = createdAt;
     }
 
-    public static Stock createStock(Long productId, BigDecimal quantity, Instant updatedAt,
+    public static Stock createStock(Long productId, BigDecimal quantity, Instant now,
                                     Instant entryDate, BigDecimal unitPrice, Instant expirationDate) {
-        return build(null, productId, quantity, updatedAt, entryDate, unitPrice, expirationDate, Instant.now());
+        return build(null, productId, quantity, now, entryDate,
+                unitPrice == null ? BigDecimal.ZERO : unitPrice, expirationDate, now);
     }
 
     public static Stock restoreStock(Long id, Long productId, BigDecimal quantity, Instant updatedAt,
@@ -35,28 +36,29 @@ public class Stock {
         if (id == null) {
             throw new IllegalArgumentException("ID cannot be null");
         }
-        return build(id, productId, quantity, updatedAt, entryDate, unitPrice, expirationDate, createdAt);
+        return build(id, productId, quantity, updatedAt, entryDate,
+                unitPrice == null ? BigDecimal.ZERO : unitPrice, expirationDate, createdAt);
     }
 
     private static Stock build(Long id, Long productId, BigDecimal quantity, Instant updatedAt,
                                Instant entryDate, BigDecimal unitPrice, Instant expirationDate, Instant createdAt) {
-        if (quantity.compareTo(BigDecimal.ZERO) < 0) {
-            throw new IllegalArgumentException("Quantity cannot be negative");
+        if (quantity == null || quantity.compareTo(BigDecimal.ZERO) < 0) {
+            throw new IllegalArgumentException("Quantity cannot be null or negative");
         }
 
-        if (unitPrice.compareTo(BigDecimal.ZERO) < 0) {
-            throw new IllegalArgumentException("Unit price cannot be negative");
+        if (unitPrice == null || unitPrice.compareTo(BigDecimal.ZERO) < 0) {
+            throw new IllegalArgumentException("Unit price cannot be null or negative");
         }
 
-        if (expirationDate == null) {
-            throw new IllegalArgumentException("Expiration date cannot be null");
+        if (entryDate == null) {
+            throw new IllegalArgumentException("Entry date cannot be null");
         }
 
-        if (expirationDate.isBefore(entryDate)) {
+        if (expirationDate != null && expirationDate.isBefore(entryDate)) {
             throw new IllegalArgumentException("Expiration date cannot be before entry date");
         }
 
-        if(updatedAt == null) {
+        if (updatedAt == null) {
             throw new IllegalArgumentException("Updated at date cannot be null");
         }
 
