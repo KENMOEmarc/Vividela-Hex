@@ -23,10 +23,18 @@ public class Product {
         this.updatedAt = updatedAt;
     }
 
-    public static Product createProduct(Long id, String name, BigDecimal thresholdValue, MeasurementUnit measurementUnit, Instant createdAt, Instant updatedAt) {
+    public static Product createProduct(String name, BigDecimal thresholdValue, MeasurementUnit measurementUnit, Instant now) {
+        return build(null, name, thresholdValue, measurementUnit, now, now);
+    }
+
+    public static Product restoreProduct(Long id, String name, BigDecimal thresholdValue, MeasurementUnit measurementUnit, Instant createdAt, Instant updatedAt) {
         if (id == null) {
             throw new IllegalArgumentException("ID cannot be null");
         }
+        return build(id, name, thresholdValue, measurementUnit, createdAt, updatedAt);
+    }
+
+    private static Product build(Long id, String name, BigDecimal thresholdValue, MeasurementUnit measurementUnit, Instant createdAt, Instant updatedAt) {
         if (name == null || name.trim().isEmpty()) {
             throw new IllegalArgumentException("Name cannot be null or empty");
         }

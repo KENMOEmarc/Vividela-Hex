@@ -43,11 +43,9 @@ public class ProductService implements CreateProductUseCase, UpdateProductUseCas
 
         Instant now = clock.instant();
         Product product = Product.createProduct(
-                command.productId(),
                 command.name(),
                 command.thresholdValue(),
                 command.measurementUnit(),
-                now,
                 now
         );
 

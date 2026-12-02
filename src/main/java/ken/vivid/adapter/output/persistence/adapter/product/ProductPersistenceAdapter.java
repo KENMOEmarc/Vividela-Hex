@@ -59,7 +59,7 @@ public class ProductPersistenceAdapter implements LoadProduct, SaveProduct, Dele
     }
 
     private Product toDomain(ProductJpaEntity entity) {
-        return Product.createProduct(
+        return Product.restoreProduct(
                 entity.getId(),
                 entity.getName(),
                 entity.getThresholdValue(),
