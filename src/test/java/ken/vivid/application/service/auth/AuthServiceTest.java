@@ -132,6 +132,20 @@ class AuthServiceTest {
 
             assertThat(result.token()).isEqualTo("jwt-token");
         }
+
+        @Test
+        @DisplayName("Normalise un email avant de rechercher l'utilisateur")
+        void loginShouldNormalizeEmailIdentifier() {
+            User user = aUser().withPassword("storedHash").build();
+            given(loadUser.loadByEmailOrUserName("marc@vividela.cm")).willReturn(Optional.of(user));
+            given(passwordEncoder.matches("goodPassword", "storedHash")).willReturn(true);
+            given(tokenGenerator.generateToken(user)).willReturn("jwt-token");
+            given(tokenGenerator.getExpirationMillis()).willReturn(3_600_000L);
+
+            authService.login(new LoginCommand("  MARC@VIVIDELA.CM  ", "goodPassword"));
+
+            verify(loadUser).loadByEmailOrUserName("marc@vividela.cm");
+        }
     }
 
     @Nested

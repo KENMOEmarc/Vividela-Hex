@@ -81,11 +81,15 @@ public class AuthController {
     }
 
     @PostMapping("/logout")
-    public ResponseEntity<ApiResponse<Void>> logout(@RequestHeader("Authorization") String authHeader) {
-        if (!authHeader.startsWith("Bearer ")) {
+    public ResponseEntity<ApiResponse<Void>> logout(
+            @RequestHeader(value = "Authorization", required = false) String authHeader) {
+        if (authHeader == null || !authHeader.regionMatches(true, 0, "Bearer ", 0, 7)) {
             throw new InvalidRequestException("Authorization header must use the Bearer scheme");
         }
-        String token = authHeader.substring("Bearer ".length());
+        String token = authHeader.substring("Bearer ".length()).trim();
+        if (token.isEmpty()) {
+            throw new InvalidRequestException("The Bearer token is required");
+        }
         log.info("Logout request received");
         logoutUseCase.logout(token);
         log.info("Logout processed successfully");
