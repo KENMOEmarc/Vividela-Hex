@@ -153,6 +153,20 @@ class UserServiceTest {
             verifyNoInteractions(passwordEncoder);
         }
 
+        @Test
+        @DisplayName("Rejects a new phone number already used by another account")
+        void updateShouldThrowWhenNewPhoneIsAlreadyTaken() {
+            User target = aUser().withId(1L).withPhone("690000000").build();
+            given(loadUser.loadById(1L)).willReturn(Optional.of(target));
+            given(loadUser.existsByPhone("699999999")).willReturn(true);
+
+            assertThatThrownBy(() -> userService.update(new UpdateCommand(1L, Role.ADMIN, "Marc", "Kemgang",
+                    "ken47", "marc@vividela.cm", "699999999")))
+                    .isInstanceOf(UserAlreadyExistsException.class);
+
+            verifyNoInteractions(saveUser);
+        }
+
         private UpdateCommand command(Long targetId, String email, String userName) {
             return new UpdateCommand(targetId, Role.ADMIN, "Marc", "Kemgang", userName, email, "690000000");
         }

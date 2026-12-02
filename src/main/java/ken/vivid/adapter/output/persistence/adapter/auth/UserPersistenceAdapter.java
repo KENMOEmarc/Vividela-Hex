@@ -69,6 +69,14 @@ public class UserPersistenceAdapter implements LoadUser, SaveUser, DeleteUser {
     }
 
     @Override
+    public boolean existsByPhone(String phone) {
+        if (phone == null || phone.isBlank()) return false;
+        boolean exists = jpaRepository.existsByPhone(phone.trim());
+        log.debug("Phone existence check => {}", exists);
+        return exists;
+    }
+
+    @Override
     public long countByRole(Role role) {
         long count = jpaRepository.countByRole(role);
         log.debug("Counted {} user(s) for role={}", count, role);

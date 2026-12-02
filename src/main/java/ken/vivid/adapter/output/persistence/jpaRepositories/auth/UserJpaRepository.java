@@ -20,6 +20,8 @@ public interface UserJpaRepository extends JpaRepository<UserJpaEntity, Long> {
 
     boolean existsByUserName(String userName);
 
+    boolean existsByPhone(String phone);
+
     long countByRole(Role role);
 
     @Query("SELECT u FROM UserJpaEntity u WHERE LOWER(u.email) = LOWER(:email)")

@@ -60,6 +60,9 @@ public class UserService implements GetUsersUseCase, UpdateUserUseCase,
         if (!target.getUserName().equals(userName) && loadUser.existsByUserName(userName)) {
             throw new UserAlreadyExistsException("This username is already taken : " + userName);
         }
+        if (!command.phone().equals(target.getPhone()) && loadUser.existsByPhone(command.phone())) {
+            throw new UserAlreadyExistsException("This phone number is already in use : " + command.phone());
+        }
 
         target.setFirstName(command.firstName());
         target.setLastName(command.lastName());
@@ -100,6 +103,9 @@ public class UserService implements GetUsersUseCase, UpdateUserUseCase,
             target.setEmail(email);
         }
         if (patchCommand.phone() != null) {
+            if (!patchCommand.phone().equals(target.getPhone()) && loadUser.existsByPhone(patchCommand.phone())) {
+                throw new UserAlreadyExistsException("This phone number is already in use : " + patchCommand.phone());
+            }
             target.setPhone(patchCommand.phone());
         }
 
