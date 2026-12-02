@@ -112,6 +112,12 @@ public class UserService implements GetUsersUseCase, UpdateUserUseCase,
             }
             target.setPhone(patchCommand.phone());
         }
+        if (patchCommand.role() != null) {
+            if (target.getRole() == Role.ADMIN && patchCommand.role() != Role.ADMIN && loadUser.countByRole(Role.ADMIN) <= 1) {
+                throw new InvalidRequestException("Cannot remove the administrator role from the last administrator account");
+            }
+            target.setRole(patchCommand.role());
+        }
 
         return saveUser.save(target);
     }

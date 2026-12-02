@@ -7,6 +7,7 @@ import ken.vivid.domain.exception.auth.InvalidCredentialsException;
 import ken.vivid.domain.exception.auth.PasswordMismatchException;
 import ken.vivid.domain.exception.auth.UserAlreadyExistsException;
 import ken.vivid.application.port.input.auth.updateUser.ChangePasswordCommand;
+import ken.vivid.application.port.input.auth.updateUser.PatchCommand;
 import ken.vivid.application.port.input.auth.updateUser.UpdateCommand;
 import ken.vivid.application.port.output.auth.DeleteUser;
 import ken.vivid.application.port.output.auth.LoadUser;
@@ -183,6 +184,65 @@ class UserServiceTest {
 
         private UpdateCommand command(Long targetId, String email, String userName) {
             return new UpdateCommand(targetId, Role.ADMIN, "Marc", "Kemgang", userName, email, "690000000");
+        }
+    }
+
+    @Nested
+    @DisplayName("Patch")
+    class Patch {
+
+        @Test
+        @DisplayName("Leaves fields that are not provided unchanged")
+        void patchShouldKeepFieldsNotProvided() {
+            User target = aUser().withId(1L).withRole(Role.EMPLOYEE).withFirstName("Marc")
+                    .withEmail("marc@vividela.cm").withPhone("690000000").build();
+            given(loadUser.loadById(1L)).willReturn(Optional.of(target));
+            given(saveUser.save(any(User.class))).willAnswer(invocation -> invocation.getArgument(0));
+
+            User updated = userService.patch(new PatchCommand(1L, null, null, "Kenmoe", null, null, null));
+
+            assertThat(updated.getLastName()).isEqualTo("Kenmoe");
+            assertThat(updated.getFirstName()).isEqualTo("Marc");
+            assertThat(updated.getRole()).isEqualTo(Role.EMPLOYEE);
+            assertThat(updated.getPhone()).isEqualTo("690000000");
+        }
+
+        @Test
+        @DisplayName("Applies the role when provided")
+        void patchShouldApplyRole() {
+            User target = aUser().withId(1L).withRole(Role.CUSTOMER).build();
+            given(loadUser.loadById(1L)).willReturn(Optional.of(target));
+            given(saveUser.save(any(User.class))).willAnswer(invocation -> invocation.getArgument(0));
+
+            User updated = userService.patch(new PatchCommand(1L, Role.MANAGER, null, null, null, null, null));
+
+            assertThat(updated.getRole()).isEqualTo(Role.MANAGER);
+        }
+
+        @Test
+        @DisplayName("Rejects removing the admin role from the last administrator")
+        void patchShouldRejectDemotingLastAdministrator() {
+            User admin = aUser().withId(1L).withRole(Role.ADMIN).build();
+            given(loadUser.loadById(1L)).willReturn(Optional.of(admin));
+            given(loadUser.countByRole(Role.ADMIN)).willReturn(1L);
+
+            assertThatThrownBy(() -> userService.patch(new PatchCommand(1L, Role.MANAGER, null, null, null, null, null)))
+                    .isInstanceOf(InvalidRequestException.class);
+
+            verifyNoInteractions(saveUser);
+        }
+
+        @Test
+        @DisplayName("Rejects a username already taken by another account")
+        void patchShouldRejectTakenUserName() {
+            User target = aUser().withId(1L).withUserName("ken47").build();
+            given(loadUser.loadById(1L)).willReturn(Optional.of(target));
+            given(loadUser.existsByUserName("other")).willReturn(true);
+
+            assertThatThrownBy(() -> userService.patch(new PatchCommand(1L, null, null, null, "other", null, null)))
+                    .isInstanceOf(UserAlreadyExistsException.class);
+
+            verifyNoInteractions(saveUser);
         }
     }
 
