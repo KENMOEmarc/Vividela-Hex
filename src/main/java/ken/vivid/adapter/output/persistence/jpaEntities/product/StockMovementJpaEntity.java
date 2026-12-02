@@ -43,9 +43,9 @@ public class StockMovementJpaEntity {
     @Column(name = "movement_type", nullable = false)
     private MovementType movementType;
 
-    @Column(length = 255)
+    @Column(length = 255, nullable = false)
     private String notes;
 
-    @Column(name = "movement_date")
+    @Column(name = "movement_date", nullable = false)
     private Instant movementDate;
 }

@@ -26,7 +26,7 @@ public class StockJpaEntity {
     @Column(name = "current_quantity", nullable = false, precision = 12, scale = 2)
     private BigDecimal currentQuantity;
 
-    @Column(name = "unit_price", precision = 12, scale = 2)
+    @Column(name = "unit_price", nullable = false, precision = 12, scale = 2)
     private BigDecimal unitPrice;
 
     @Column(name = "entry_date", nullable = false)
@@ -35,9 +35,9 @@ public class StockJpaEntity {
     @Column(name = "expiration_date")
     private LocalDate expirationDate;
 
-    @Column(name = "created_at")
+    @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
-    @Column(name = "updated_at")
+    @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 }

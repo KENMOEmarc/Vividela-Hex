@@ -33,9 +33,9 @@ public class ProductRegistrationJpaEntity {
     @Column(name = "registration_type", nullable = false)
     private RegistrationType registrationType;
 
-    @Column(length = 255)
+    @Column(length = 255, nullable = false)
     private String notes;
 
-    @Column(name = "registered_at")
+    @Column(name = "registered_at", nullable = false)
     private Instant registeredAt;
 }

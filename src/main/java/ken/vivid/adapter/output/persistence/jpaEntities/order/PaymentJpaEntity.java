@@ -25,20 +25,20 @@ public class PaymentJpaEntity {
     private Long orderId;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "payment_method_type")
+    @Column(name = "payment_method_type", nullable = false)
     private PaymentMethodType paymentMethodType;
 
-    @Column(name = "amount", precision = 10, scale = 2)
+    @Column(name = "amount", nullable = false, precision = 10, scale = 2)
     private BigDecimal amount;
 
     @Column(name = "payer_phone")
     private String payerPhone;
 
-    @Column(name = "transaction_reference")
+    @Column(name = "transaction_reference", unique = true)
     private String transactionReference;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "status")
+    @Column(name = "status", nullable = false)
     private PaymentStatus status;
 
     @Column(name = "paid_at")
@@ -47,9 +47,9 @@ public class PaymentJpaEntity {
     @Column(name = "created_by")
     private Long createdBy;
 
-    @Column(name = "created_at")
+    @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
-    @Column(name = "updated_at")
+    @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 }
