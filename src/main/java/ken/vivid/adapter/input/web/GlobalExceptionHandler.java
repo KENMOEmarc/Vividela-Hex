@@ -6,6 +6,7 @@ import ken.vivid.domain.exception.auth.InvalidCredentialsException;
 import ken.vivid.domain.exception.auth.PasswordMismatchException;
 import ken.vivid.domain.exception.auth.UserAlreadyExistsException;
 import ken.vivid.domain.exception.product.InsufficientStockException;
+import ken.vivid.domain.exception.product.ProductInUseException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -41,6 +42,7 @@ public class GlobalExceptionHandler {
             InvalidCredentialsException.class, HttpStatus.UNAUTHORIZED,
             InvalidStateTransitionException.class, HttpStatus.CONFLICT,
             InsufficientStockException.class, HttpStatus.CONFLICT,
+            ProductInUseException.class, HttpStatus.CONFLICT,
             ForbiddenOperationException.class, HttpStatus.FORBIDDEN
     );
 
