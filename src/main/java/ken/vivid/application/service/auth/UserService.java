@@ -1,13 +1,10 @@
 package ken.vivid.application.service.auth;
 
 import ken.vivid.application.port.input.auth.GetUsersUseCase;
-import ken.vivid.application.port.input.auth.updateUser.ChangePasswordCommand;
-import ken.vivid.application.port.input.auth.updateUser.ChangePasswordUseCase;
+import ken.vivid.application.port.input.auth.updateUser.*;
 import ken.vivid.application.port.input.auth.activation.ActivateUserUseCase;
 import ken.vivid.application.port.input.auth.activation.DeactivateUserUseCase;
 import ken.vivid.application.port.input.auth.deleteUser.DeleteUserUseCase;
-import ken.vivid.application.port.input.auth.updateUser.UpdateCommand;
-import ken.vivid.application.port.input.auth.updateUser.UpdateUserUseCase;
 import ken.vivid.domain.exception.auth.InvalidCredentialsException;
 import ken.vivid.domain.exception.auth.PasswordMismatchException;
 import ken.vivid.domain.exception.auth.UserAlreadyExistsException;
@@ -26,6 +23,8 @@ public class UserService implements GetUsersUseCase, UpdateUserUseCase,
         DeleteUserUseCase, ChangePasswordUseCase, ActivateUserUseCase, DeactivateUserUseCase {
 
     private final LoadUser loadUser;
+
+
     private final SaveUser saveUser;
     private final DeleteUser deleteUser;
     private final PasswordEncoder passwordEncoder;
@@ -67,6 +66,42 @@ public class UserService implements GetUsersUseCase, UpdateUserUseCase,
         target.setUserName(userName);
         target.setEmail(email);
         target.setPhone(command.phone());
+
+        return saveUser.save(target);
+    }
+
+    @Override
+    public User patch(PatchCommand patchCommand) {
+        if (patchCommand == null) {
+            throw new InvalidRequestException("User patch data is required");
+        }
+
+        User target = loadUser.loadById(patchCommand.targetUserId())
+                .orElseThrow(() -> new ResourceNotFoundException("User not found : " + patchCommand.targetUserId()));
+
+        if (patchCommand.firstName() != null) {
+            target.setFirstName(patchCommand.firstName());
+        }
+        if (patchCommand.lastName() != null) {
+            target.setLastName(patchCommand.lastName());
+        }
+        if (patchCommand.userName() != null) {
+            String userName = patchCommand.userName().trim();
+            if (!userName.equals(target.getUserName()) && loadUser.existsByUserName(userName)) {
+                throw new UserAlreadyExistsException("This username is already taken : " + userName);
+            }
+            target.setUserName(userName);
+        }
+        if (patchCommand.email() != null) {
+            String email = patchCommand.email().trim().toLowerCase();
+            if (!email.equalsIgnoreCase(target.getEmail()) && loadUser.existsByEmail(email)) {
+                throw new UserAlreadyExistsException("This email is already in use : " + email);
+            }
+            target.setEmail(email);
+        }
+        if (patchCommand.phone() != null) {
+            target.setPhone(patchCommand.phone());
+        }
 
         return saveUser.save(target);
     }

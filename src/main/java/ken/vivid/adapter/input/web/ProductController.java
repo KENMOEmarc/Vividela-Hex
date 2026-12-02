@@ -56,6 +56,7 @@ public class ProductController {
     public ResponseEntity<ApiResponse<ProductDto>> create(@Valid @RequestBody CreateProductRequest request) {
         log.info("Create product request received for name={}", request.getName());
         ProductDto product = ProductDto.from(createProductUseCase.create(new CreateProductCommand(
+                null,
                 request.getName(),
                 request.getThresholdValue(),
                 request.getMeasurementUnit()
