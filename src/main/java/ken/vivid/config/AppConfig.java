@@ -8,6 +8,7 @@ import ken.vivid.application.port.output.TransactionRunner;
 import ken.vivid.application.port.output.payment.LoadPayment;
 import ken.vivid.application.port.output.payment.SavePayment;
 import ken.vivid.application.port.output.product.*;
+import ken.vivid.application.port.output.product.stock.DebitStock;
 import ken.vivid.application.port.output.product.stock.LoadStock;
 import ken.vivid.application.port.output.product.stock.SaveStock;
 import ken.vivid.application.port.output.product.stock.movement.SaveStockMovement;
@@ -74,12 +75,13 @@ public class AppConfig {
     public StockService stockService(LoadProduct loadProduct,
                                      LoadStock loadStock,
                                      SaveStock saveStock,
+                                     DebitStock debitStock,
                                      SaveProductRegistration saveProductRegistration,
                                      SaveStockMovement saveStockMovement,
                                      StockAllocationPolicy stockAllocationPolicy,
                                      Clock clock,
                                      TransactionRunner transactionRunner) {
-        return new StockService(loadProduct, loadStock, saveStock, saveProductRegistration,
+        return new StockService(loadProduct, loadStock, saveStock, debitStock, saveProductRegistration,
                 saveStockMovement, stockAllocationPolicy, clock, transactionRunner);
     }
 

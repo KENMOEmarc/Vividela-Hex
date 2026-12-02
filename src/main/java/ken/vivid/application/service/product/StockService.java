@@ -10,6 +10,7 @@ import ken.vivid.application.port.input.product.stock.registerStock.RegisterStoc
 import ken.vivid.application.port.output.TransactionRunner;
 import ken.vivid.application.port.output.product.LoadProduct;
 import ken.vivid.application.port.output.product.SaveProductRegistration;
+import ken.vivid.application.port.output.product.stock.DebitStock;
 import ken.vivid.application.port.output.product.stock.LoadStock;
 import ken.vivid.application.port.output.product.stock.movement.SaveStockMovement;
 import ken.vivid.application.port.output.product.stock.SaveStock;
@@ -26,6 +27,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
@@ -34,17 +36,19 @@ public class StockService implements RegisterStockEntryUseCase, ConsumeStockUseC
     private final LoadProduct loadProduct;
     private final LoadStock loadStock;
     private final SaveStock saveStock;
+    private final DebitStock debitStock;
     private final SaveProductRegistration saveProductRegistration;
     private final SaveStockMovement saveStockMovement;
     private final StockAllocationPolicy stockAllocationPolicy;
     private final Clock clock;
     private final TransactionRunner transactionRunner;
 
-    public StockService(LoadProduct loadProduct, LoadStock loadStock, SaveStock saveStock, SaveProductRegistration saveProductRegistration, SaveStockMovement saveStockMovement, StockAllocationPolicy stockAllocationPolicy, Clock clock, TransactionRunner transactionRunner) {
+    public StockService(LoadProduct loadProduct, LoadStock loadStock, SaveStock saveStock, DebitStock debitStock, SaveProductRegistration saveProductRegistration, SaveStockMovement saveStockMovement, StockAllocationPolicy stockAllocationPolicy, Clock clock, TransactionRunner transactionRunner) {
         this.transactionRunner = transactionRunner;
         this.loadProduct = loadProduct;
         this.loadStock = loadStock;
         this.saveStock = saveStock;
+        this.debitStock = debitStock;
         this.saveProductRegistration = saveProductRegistration;
         this.saveStockMovement = saveStockMovement;
         this.stockAllocationPolicy = stockAllocationPolicy;
@@ -101,25 +105,21 @@ public class StockService implements RegisterStockEntryUseCase, ConsumeStockUseC
         loadProduct.loadById(command.productId())
                 .orElseThrow(() -> new ResourceNotFoundException("Product not found : " + command.productId()));
 
-        BigDecimal totalAvailable = loadStock.totalQuantityByProduct(command.productId());
-        if (totalAvailable == null || totalAvailable.compareTo(command.quantity()) < 0) {
-            throw new InsufficientStockException(
-                    "Insufficient stock for product " + command.productId() + ": requested " + command.quantity()
-                            + ", available " + (totalAvailable == null ? BigDecimal.ZERO : totalAvailable));
-        }
-
-        List<Stock> availableStocks = loadStock.loadAvailableByProductOrderedByExpiration(command.productId());
-        List<StockAllocationPolicy.Allocation> allocations = stockAllocationPolicy.allocate(availableStocks, command.quantity());
-
         Instant now = clock.instant();
         String notes = appendReference(command.notes(), "Consumption for product " + command.productId());
 
         transactionRunner.inTransaction(() -> {
-            for (StockAllocationPolicy.Allocation allocation : allocations) {
+            List<Stock> availableStocks = loadStock.loadAvailableByProductOrderedByExpiration(command.productId());
+            List<StockAllocationPolicy.Allocation> allocations = stockAllocationPolicy.allocate(availableStocks, command.quantity());
+
+            allocations.stream()
+                    .sorted(Comparator.comparing(allocation -> allocation.stock().getId()))
+                    .forEach(allocation -> {
                 Stock lot = allocation.stock();
-                lot.setQuantity(lot.getQuantity().subtract(allocation.quantityToConsume()));
-                lot.setUpdatedAt(now);
-                saveStock.save(lot);
+                if (!debitStock.debit(lot.getId(), allocation.quantityToConsume(), now)) {
+                    throw new InsufficientStockException(
+                            "Insufficient stock in lot " + lot.getId() + " for product " + command.productId());
+                }
 
                 StockMovement movement = StockMovement.createStockMovement(
                         lot.getId(),
@@ -130,7 +130,7 @@ public class StockService implements RegisterStockEntryUseCase, ConsumeStockUseC
                         now
                 );
                 saveStockMovement.save(movement);
-            }
+            });
         });
     }
 
