@@ -77,7 +77,16 @@ class StockMovementTest {
     }
 
     @Test
-    @DisplayName("Rejects a negative quantity")
+    @DisplayName("Accepts a negative quantity for an adjustment (signed delta)")
+    void createStockMovementShouldAcceptNegativeAdjustment() {
+        StockMovement movement = StockMovement.createStockMovement(10L, 99L,
+                new BigDecimal("-6"), MovementType.ADJUSTMENT, "Inventory", NOW);
+
+        assertThat(movement.getQuantity()).isEqualByComparingTo("-6");
+    }
+
+    @Test
+    @DisplayName("Rejects a negative quantity for a consumption or restock")
     void createStockMovementShouldRejectNegativeQuantity() {
         assertThatThrownBy(() -> StockMovement.createStockMovement(10L, 99L,
                 new BigDecimal("-1"), MovementType.RESTOCK, "note", NOW))

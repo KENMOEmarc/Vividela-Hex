@@ -265,8 +265,51 @@ class StockServiceTest {
             verify(saveStock).save(batch);
             verify(saveStockMovement).save(movementCaptor.capture());
             assertThat(movementCaptor.getValue().getMovementType()).isEqualTo(MovementType.ADJUSTMENT);
-            // the gap is traced as an absolute value
+            // the signed gap is traced: 4 - 10 = -6
+            assertThat(movementCaptor.getValue().getQuantity()).isEqualByComparingTo("-6");
+        }
+
+        @Test
+        @DisplayName("traces a positive delta when the level increases")
+        void adjustShouldTracePositiveDeltaWhenLevelIncreases() {
+            Stock batch = aBatch().withId(7L).withQuantity("4").build();
+            given(loadStock.loadById(7L)).willReturn(Optional.of(batch));
+
+            stockService.adjust(new AdjustStockCommand(7L, 99L, new BigDecimal("10"), "Found stock"));
+
+            verify(saveStockMovement).save(movementCaptor.capture());
             assertThat(movementCaptor.getValue().getQuantity()).isEqualByComparingTo("6");
         }
     }
 }
+    @Nested
+    @DisplayName("totalQuantityByProduct")
+    class TotalQuantity {
+
+        @Test
+        @DisplayName("returns the sum of all batches of the product")
+        void totalShouldReturnSumOfBatches() {
+            given(loadProduct.loadById(1L)).willReturn(Optional.of(aProduct().withId(1L).build()));
+            given(loadStock.totalQuantityByProduct(1L)).willReturn(new BigDecimal("25.5"));
+
+            assertThat(stockService.totalQuantityByProduct(1L)).isEqualByComparingTo("25.5");
+        }
+
+        @Test
+        @DisplayName("returns zero when the product has no stock")
+        void totalShouldReturnZeroWhenNoStock() {
+            given(loadProduct.loadById(1L)).willReturn(Optional.of(aProduct().withId(1L).build()));
+            given(loadStock.totalQuantityByProduct(1L)).willReturn(null);
+
+            assertThat(stockService.totalQuantityByProduct(1L)).isEqualByComparingTo("0");
+        }
+
+        @Test
+        @DisplayName("fails when the product does not exist")
+        void totalShouldFailWhenProductNotFound() {
+            given(loadProduct.loadById(404L)).willReturn(Optional.empty());
+
+            assertThatThrownBy(() -> stockService.totalQuantityByProduct(404L))
+                    .isInstanceOf(ResourceNotFoundException.class);
+        }
+    }

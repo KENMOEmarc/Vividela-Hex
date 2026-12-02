@@ -182,7 +182,7 @@ public class StockService implements RegisterStockEntryUseCase, ConsumeStockUseC
             StockMovement movement = StockMovement.createStockMovement(
                     stock.getId(),
                     command.actingUserId(),
-                    delta.abs(),
+                    delta,
                     MovementType.ADJUSTMENT,
                     command.notes() == null || command.notes().isBlank() ? "Stock adjustment" : command.notes(),
                     now
