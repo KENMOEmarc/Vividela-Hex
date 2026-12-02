@@ -12,14 +12,16 @@ public interface UserJpaRepository extends JpaRepository<UserJpaEntity, Long> {
 
     Optional<UserJpaEntity> findByUserName(String userName);
 
-    boolean existsByEmail(String email);
-
-    @Query("SELECT u FROM UserJpaEntity u WHERE u.email = :identifier OR u.userName = :identifier")
+    @Query("SELECT u FROM UserJpaEntity u WHERE LOWER(u.email) = LOWER(:identifier) OR u.userName = :identifier")
     Optional<UserJpaEntity> findByEmailOrUserName(@Param("identifier") String identifier);
+
+    @Query("SELECT CASE WHEN COUNT(u) > 0 THEN true ELSE false END FROM UserJpaEntity u WHERE LOWER(u.email) = LOWER(:email)")
+    boolean existsByEmail(@Param("email") String email);
 
     boolean existsByUserName(String userName);
 
     long countByRole(Role role);
 
-    Optional<UserJpaEntity> findByEmail(String email);
+    @Query("SELECT u FROM UserJpaEntity u WHERE LOWER(u.email) = LOWER(:email)")
+    Optional<UserJpaEntity> findByEmail(@Param("email") String email);
 }

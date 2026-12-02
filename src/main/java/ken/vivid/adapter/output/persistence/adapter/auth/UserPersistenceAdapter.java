@@ -23,8 +23,15 @@ public class UserPersistenceAdapter implements LoadUser, SaveUser, DeleteUser {
 
     @Override
     public Optional<User> loadByEmailOrUserName(String identifier) {
-        log.debug("Loading user by identifier={}", identifier);
-        return jpaRepository.findByEmailOrUserName(identifier).map(this::toDomain);
+        if (identifier == null || identifier.isBlank()) {
+            return Optional.empty();
+        }
+        String normalized = identifier.trim();
+        if (normalized.contains("@")) {
+            normalized = normalized.toLowerCase();
+        }
+        log.debug("Loading user by identifier={}", normalized);
+        return jpaRepository.findByEmailOrUserName(normalized).map(this::toDomain);
     }
 
     @Override
@@ -47,14 +54,16 @@ public class UserPersistenceAdapter implements LoadUser, SaveUser, DeleteUser {
 
     @Override
     public boolean existsByEmail(String email) {
-        boolean exists = jpaRepository.existsByEmail(email);
+        if (email == null || email.isBlank()) return false;
+        boolean exists = jpaRepository.existsByEmail(email.trim().toLowerCase());
         log.debug("Email existence check for {} => {}", email, exists);
         return exists;
     }
 
     @Override
     public boolean existsByUserName(String userName) {
-        boolean exists = jpaRepository.existsByUserName(userName);
+        if (userName == null || userName.isBlank()) return false;
+        boolean exists = jpaRepository.existsByUserName(userName.trim());
         log.debug("Username existence check for {} => {}", userName, exists);
         return exists;
     }
@@ -68,7 +77,8 @@ public class UserPersistenceAdapter implements LoadUser, SaveUser, DeleteUser {
 
     @Override
     public Optional<User> loadByEmail(String email) {
-        return jpaRepository.findByEmail(email).map(this::toDomain);
+        if (email == null) return Optional.empty();
+        return jpaRepository.findByEmail(email.trim().toLowerCase()).map(this::toDomain);
     }
 
     @Override

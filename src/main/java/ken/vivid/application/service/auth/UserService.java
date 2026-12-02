@@ -39,20 +39,33 @@ public class UserService implements GetUsersUseCase, UpdateUserUseCase,
 
     @Override
     public User update(UpdateCommand command) {
+        if (command == null) {
+            throw new InvalidRequestException("User update data is required");
+        }
+
+        String email = command.email() == null ? null : command.email().trim().toLowerCase();
+        String userName = command.userName() == null ? null : command.userName().trim();
+        if (email == null || email.isBlank()) {
+            throw new InvalidRequestException("Email is required");
+        }
+        if (userName == null || userName.isBlank()) {
+            throw new InvalidRequestException("Username is required");
+        }
+
         User target = loadUser.loadById(command.targetUserId())
                 .orElseThrow(() -> new ResourceNotFoundException("User not found : " + command.targetUserId()));
 
-        if (!target.getEmail().equals(command.email()) && loadUser.existsByEmail(command.email())) {
-            throw new UserAlreadyExistsException("This email is already in use : " + command.email());
+        if (!target.getEmail().equalsIgnoreCase(email) && loadUser.existsByEmail(email)) {
+            throw new UserAlreadyExistsException("This email is already in use : " + email);
         }
-        if (!target.getUserName().equals(command.userName()) && loadUser.existsByUserName(command.userName())) {
-            throw new UserAlreadyExistsException("This username is already taken : " + command.userName());
+        if (!target.getUserName().equals(userName) && loadUser.existsByUserName(userName)) {
+            throw new UserAlreadyExistsException("This username is already taken : " + userName);
         }
 
         target.setFirstName(command.firstName());
         target.setLastName(command.lastName());
-        target.setUserName(command.userName());
-        target.setEmail(command.email());
+        target.setUserName(userName);
+        target.setEmail(email);
         target.setPhone(command.phone());
 
         return saveUser.save(target);
@@ -60,6 +73,12 @@ public class UserService implements GetUsersUseCase, UpdateUserUseCase,
 
     @Override
     public User changePassword(ChangePasswordCommand command) {
+        if (command == null) {
+            throw new InvalidRequestException("Password change data is required");
+        }
+        if (command.currentPassword() == null || command.newPassword() == null || command.confirmPassword() == null) {
+            throw new InvalidRequestException("Current password, new password and confirmation are required");
+        }
         User user = loadUser.loadById(command.userId())
                 .orElseThrow(() -> new ResourceNotFoundException("User not found : " + command.userId()));
 
@@ -121,14 +140,16 @@ public class UserService implements GetUsersUseCase, UpdateUserUseCase,
 
     @Override
     public User getUserByEmail(String email) {
-        return loadUser.loadByEmail(email).orElseThrow(
-                () -> new ResourceNotFoundException("User not found with email: " + email));
+        String normalized = email == null ? "" : email.trim().toLowerCase();
+        return loadUser.loadByEmail(normalized).orElseThrow(
+                () -> new ResourceNotFoundException("User not found with email: " + normalized));
     }
 
     @Override
     public User getUserByUsername(String username) {
-        return loadUser.loadByUserName(username).orElseThrow(
-                () -> new ResourceNotFoundException("User not found with username: " + username));
+        String normalized = username == null ? "" : username.trim();
+        return loadUser.loadByUserName(normalized).orElseThrow(
+                () -> new ResourceNotFoundException("User not found with username: " + normalized));
     }
 
     @Override

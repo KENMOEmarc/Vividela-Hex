@@ -9,6 +9,7 @@ import ken.vivid.application.port.input.auth.saveUser.StoreCommand;
 import ken.vivid.domain.exception.auth.InvalidCredentialsException;
 import ken.vivid.domain.exception.auth.PasswordMismatchException;
 import ken.vivid.domain.exception.auth.UserAlreadyExistsException;
+import ken.vivid.domain.exception.InvalidRequestException;
 import ken.vivid.application.port.output.auth.*;
 import ken.vivid.domain.entities.AuthResult;
 import ken.vivid.domain.entities.User;
@@ -33,21 +34,27 @@ public class AuthService implements LoginUseCase,
 
     @Override
     public User getCurrentUser(String email) {
-        return loadUser.loadByEmailOrUserName(email).orElseThrow(() -> new InvalidCredentialsException("User not found"));
+        String identifier = normalizeIdentifier(email);
+        return loadUser.loadByEmailOrUserName(identifier)
+                .orElseThrow(() -> new InvalidCredentialsException("User not found"));
     }
 
     @Override
     public AuthResult login(LoginCommand loginCommand) {
-
-        //TODO Define Validations proper to the application layer
-        User user = loadUser.loadByEmailOrUserName(loginCommand.email())
-                .orElseThrow(() -> new InvalidCredentialsException("Invalid email or password"));
-
-        if(!passwordEncoder.matches(loginCommand.rawPassword(), user.getPassword())) {
+        if (loginCommand == null || loginCommand.email() == null || loginCommand.email().isBlank()
+                || loginCommand.rawPassword() == null || loginCommand.rawPassword().isBlank()) {
             throw new InvalidCredentialsException("Invalid email or password");
         }
 
-        if(!user.getActive()) {
+        String identifier = normalizeIdentifier(loginCommand.email());
+        User user = loadUser.loadByEmailOrUserName(identifier)
+                .orElseThrow(() -> new InvalidCredentialsException("Invalid email or password"));
+
+        if (!passwordEncoder.matches(loginCommand.rawPassword(), user.getPassword())) {
+            throw new InvalidCredentialsException("Invalid email or password");
+        }
+
+        if (!Boolean.TRUE.equals(user.getActive())) {
             throw new InvalidCredentialsException("User is not active");
         }
 
@@ -101,13 +108,38 @@ public class AuthService implements LoginUseCase,
     }
 
     private StoreCommand normalize(StoreCommand input) {
-        return new StoreCommand(input.id(), input.firstName(), input.lastName(),
-                input.userName().trim(), input.email().trim().toLowerCase(),
-                input.phone(), input.rawPassword(), input.confirmPassword(), input.role());
+        if (input == null) {
+            throw new InvalidRequestException("Registration data is required");
+        }
+        return new StoreCommand(
+                input.id(),
+                input.firstName() == null ? null : input.firstName().trim(),
+                input.lastName() == null ? null : input.lastName().trim(),
+                normalizeUsername(input.userName()),
+                normalizeEmail(input.email()),
+                input.phone() == null ? null : input.phone().trim(),
+                input.rawPassword(),
+                input.confirmPassword(),
+                input.role()
+        );
+    }
+
+    private String normalizeIdentifier(String identifier) {
+        String normalized = identifier == null ? "" : identifier.trim();
+        return normalized.contains("@") ? normalized.toLowerCase() : normalized;
+    }
+
+    private String normalizeUsername(String username) {
+        return username == null ? null : username.trim();
+    }
+
+    private String normalizeEmail(String email) {
+        return email == null ? null : email.trim().toLowerCase();
     }
 
     private void ensureRegistrationAllowed(StoreCommand storeCommand) {
-        if (!storeCommand.rawPassword().equals(storeCommand.confirmPassword())) {
+        if (storeCommand.rawPassword() == null || storeCommand.confirmPassword() == null
+                || !storeCommand.rawPassword().equals(storeCommand.confirmPassword())) {
             throw new PasswordMismatchException("Password and confirmation do not match");
         }
         if (loadUser.existsByEmail(storeCommand.email())) {
