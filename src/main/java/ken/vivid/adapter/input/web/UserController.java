@@ -4,15 +4,12 @@ import jakarta.validation.Valid;
 import ken.vivid.adapter.input.web.dto.UserDto;
 import ken.vivid.adapter.input.web.payloads.ApiResponse;
 import ken.vivid.adapter.input.web.payloads.auth.ChangePasswordRequest;
+import ken.vivid.adapter.input.web.payloads.auth.PatchUserRequest;
 import ken.vivid.adapter.input.web.payloads.auth.UpdateUserRequest;
 import ken.vivid.application.port.input.auth.GetUsersUseCase;
-import ken.vivid.application.port.input.auth.updateUser.ChangePasswordCommand;
-import ken.vivid.application.port.input.auth.updateUser.ChangePasswordUseCase;
+import ken.vivid.application.port.input.auth.updateUser.*;
 import ken.vivid.application.port.input.auth.deleteUser.DeleteUserUseCase;
 import ken.vivid.application.port.input.auth.GetCurrentUserUseCase;
-import ken.vivid.application.port.input.auth.updateUser.UpdateCommand;
-import ken.vivid.application.port.input.auth.updateUser.UpdateUserUseCase;
-import ken.vivid.application.port.input.product.GetProductUseCase;
 import ken.vivid.application.port.input.auth.activation.ActivateUserUseCase;
 import ken.vivid.application.port.input.auth.activation.DeactivateUserUseCase;
 import ken.vivid.domain.entities.User;
@@ -66,7 +63,9 @@ public class UserController {
         return ResponseEntity.ok(ApiResponse.success("All customers", customerDtos));
     }
 
+
     @PutMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<ApiResponse<UserDto>> update(@PathVariable Long id,
                                                        @Valid @RequestBody UpdateUserRequest request,
                                                        Authentication authentication) {
@@ -83,6 +82,25 @@ public class UserController {
         ));
         log.info("Profile updated successfully for userId={}", updated.getId());
         return ResponseEntity.ok(ApiResponse.success("Profile updated", UserDto.from(updated)));
+    }
+
+    //Write a patch endpoint to update the user's role and password, only accessible by admins
+    @PatchMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<ApiResponse<UserDto>> patch(@PathVariable Long id,
+                                                     @Valid @RequestBody PatchUserRequest request,
+                                                      Authentication authentication) {
+        log.info("Admin account update requested for userId={} by principal={}", id, authentication.getName());
+        User updated = updateUserUseCase.patch(new PatchCommand(
+                id,
+                request.getRole(),
+                request.getFirstName(),
+                request.getLastName(),
+                request.getUserName(),
+                request.getEmail(),
+                request.getPhone()
+        ));
+        return ResponseEntity.ok(ApiResponse.success("User updated", UserDto.from(updated)));
     }
 
     /** Deliberately self-service only — no admin override to change someone else's password. */
