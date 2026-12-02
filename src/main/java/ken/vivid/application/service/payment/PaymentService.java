@@ -100,9 +100,9 @@ public class PaymentService implements RecordPaymentUseCase, ConfirmPaymentUseCa
 
         Payment payment = Payment.create(order.getId(), command.paymentMethod(), command.amount(),
                 command.payerPhone(), command.transactionReference(), PaymentStatus.PENDING,
-                clock.instant(), command.actingUserId(), clock.instant(), clock.instant());
+                null, command.actingUserId(), clock.instant(), clock.instant());
 
-        return savePayment.save(payment);
+        return transactionRunner.inTransaction(() -> savePayment.save(payment));
     }
 
     @Override
@@ -129,8 +129,9 @@ public class PaymentService implements RecordPaymentUseCase, ConfirmPaymentUseCa
                     "Only a PENDING payment can be marked as failed (current status: " + payment.getStatus() + ")");
         }
 
-        payment.markFailed();
-        return savePayment.save(payment);
+        payment.markFailed(clock.instant());
+        return transactionRunner.inTransaction(() -> savePayment.save(payment));
+
     }
 
     @Override

@@ -97,7 +97,8 @@ public class Payment {
     }
 
     /** Marks this payment as failed (e.g. bounced check, cancelled mobile payment). */
-    public void markFailed() {
+    public void markFailed(Instant failedAt) {
         this.status = PaymentStatus.FAILED;
+        this.updatedAt = failedAt;
     }
 }
