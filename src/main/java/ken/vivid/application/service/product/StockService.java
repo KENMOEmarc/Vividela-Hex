@@ -145,6 +145,14 @@ public class StockService implements RegisterStockEntryUseCase, ConsumeStockUseC
     }
 
     @Override
+    public BigDecimal totalQuantityByProduct(Long productId) {
+        loadProduct.loadById(productId)
+                .orElseThrow(() -> new ResourceNotFoundException("Product not found : " + productId));
+        BigDecimal total = loadStock.totalQuantityByProduct(productId);
+        return total == null ? BigDecimal.ZERO : total;
+    }
+
+    @Override
     public Optional<Stock> findBatch(Long batchId) {
         return loadStock.loadById(batchId);
     }
