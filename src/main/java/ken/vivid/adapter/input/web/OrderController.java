@@ -56,8 +56,8 @@ public class OrderController {
     public ResponseEntity<ApiResponse<OrderDto>> update(@PathVariable Long id,
                                                          @Valid @RequestBody UpdateOrderRequest request) {
         OrderDto order = OrderDto.from(updateOrderUseCase.update(new UpdateOrderCommand(
-                id, request.getExpectedDeliveryDate(), request.getStatus(), request.getPaymentStatus(),
-                request.getNotes(), request.getTotalAmount(), request.getDiscountAmount())));
+                id, request.getExpectedDeliveryDate(), request.getStatus(),
+                request.getNotes(), request.getDiscountAmount())));
         return ResponseEntity.ok(ApiResponse.success("Order updated", order));
     }
 

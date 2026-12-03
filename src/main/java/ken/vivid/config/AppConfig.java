@@ -90,8 +90,8 @@ public class AppConfig {
 
     @Bean
     public OrderService orderService(LoadOrder loadOrder, SaveOrder saveOrder, DeleteOrder deleteOrder,
-                                    OrderSynchronizer orderSynchronizer, Clock clock) {
-        return new OrderService(loadOrder, saveOrder, deleteOrder, orderSynchronizer, clock);
+                                    LoadPayment loadPayment, TransactionRunner transactionRunner, Clock clock) {
+        return new OrderService(loadOrder, saveOrder, deleteOrder, loadPayment, transactionRunner, clock);
     }
 
     @Bean
@@ -103,8 +103,9 @@ public class AppConfig {
 
     @Bean
     public OrderSynchronizer orderSynchronizer(LoadOrder loadOrder, SaveOrder saveOrder,
-                                               LoadArticle loadArticle, Clock clock) {
-        return new OrderSynchronizer(loadOrder, saveOrder, loadArticle, clock);
+                                               LoadArticle loadArticle, LoadPayment loadPayment,
+                                               PublishDomainEvent publishDomainEvent, Clock clock) {
+        return new OrderSynchronizer(loadOrder, saveOrder, loadArticle, loadPayment, publishDomainEvent, clock);
     }
 
     @Bean

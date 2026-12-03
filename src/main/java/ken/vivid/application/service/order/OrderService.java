@@ -1,5 +1,8 @@
 package ken.vivid.application.service.order;
 
+import ken.vivid.application.port.output.TransactionRunner;
+import ken.vivid.application.port.output.payment.LoadPayment;
+import ken.vivid.domain.exception.InvalidRequestException;
 import ken.vivid.domain.exception.InvalidStateTransitionException;
 import ken.vivid.domain.exception.ResourceNotFoundException;
 import ken.vivid.application.port.input.order.*;
@@ -13,29 +16,34 @@ import ken.vivid.application.port.output.order.SaveOrder;
 import ken.vivid.domain.dto.MovementType;
 import ken.vivid.domain.entities.order.Order;
 import ken.vivid.domain.entities.payment.PaymentStatus;
-import ken.vivid.application.service.article.OrderSynchronizer;
 
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.EnumSet;
 import java.util.List;
 
 public class OrderService implements CreateOrderUseCase, GetOrderUseCase,
         UpdateOrderUseCase, DeleteOrderUseCase {
+
+    private static final EnumSet<PaymentStatus> COMPLETED_STATUS = EnumSet.of(PaymentStatus.COMPLETED);
+
     private final LoadOrder loadOrder;
     private final SaveOrder saveOrder;
     private final DeleteOrder deleteOrder;
-    private final OrderSynchronizer orderSynchronizer;
+    private final LoadPayment loadPayment;
+    private final TransactionRunner transactionRunner;
     private final Clock clock;
 
     public OrderService(LoadOrder loadOrder, SaveOrder saveOrder, DeleteOrder deleteOrder,
-                        OrderSynchronizer orderSynchronizer, Clock clock) {
+                        LoadPayment loadPayment, TransactionRunner transactionRunner, Clock clock) {
         this.clock = clock;
         this.loadOrder = loadOrder;
         this.saveOrder = saveOrder;
         this.deleteOrder = deleteOrder;
-        this.orderSynchronizer = orderSynchronizer;
+        this.loadPayment = loadPayment;
+        this.transactionRunner = transactionRunner;
     }
 
     @Override
@@ -61,23 +69,55 @@ public class OrderService implements CreateOrderUseCase, GetOrderUseCase,
 
     @Override
     public Order update(UpdateOrderCommand command) {
-        Order target = getById(command.orderId());
-        validateTransition(target.getStatus(), command.status());
-        target.update(command.expectedDeliveryDate(), command.status(), command.paymentStatus(),
-                command.notes(), command.totalAmount(), command.discountAmount(), clock.instant());
-        Order saved = saveOrder.save(target);
-        return target.isLocked() ? saved : orderSynchronizer.synchronize(command.orderId());
+        return transactionRunner.inTransaction(() -> {
+            Order target = lockedOrder(command.orderId());
+            if (target.isLocked()) {
+                throw new InvalidStateTransitionException(
+                        "Order " + command.orderId() + " is " + target.getStatus() + " and cannot be changed");
+            }
+            MovementType.OrderStatus next = command.status();
+            if (next != null && next != MovementType.OrderStatus.DELIVERED
+                    && next != MovementType.OrderStatus.CANCELLED) {
+                throw new InvalidRequestException(
+                        "Order status can only be set to DELIVERED or CANCELLED; other statuses follow the articles");
+            }
+
+            Instant now = clock.instant();
+            target.updateDetails(command.expectedDeliveryDate(), command.notes(),
+                    amount(command.discountAmount()), now);
+            if (next == MovementType.OrderStatus.DELIVERED) {
+                requireCompletePayment(target);
+                target.markDelivered(LocalDate.now(clock), now);
+            } else if (next == MovementType.OrderStatus.CANCELLED) {
+                target.markCancelled(now);
+            }
+            return saveOrder.save(target);
+        });
     }
 
     @Override
     public void delete(Long id) {
-        deleteOrder.delete(id);
+        transactionRunner.inTransaction(() -> {
+            lockedOrder(id);
+            if (!loadPayment.loadByOrderId(id).isEmpty()) {
+                throw new InvalidStateTransitionException(
+                        "Order " + id + " has payments and cannot be deleted");
+            }
+            deleteOrder.delete(id);
+        });
     }
 
-    private void validateTransition(MovementType.OrderStatus current, MovementType.OrderStatus next) {
-        if (next == null || current == MovementType.OrderStatus.DELIVERED && next != MovementType.OrderStatus.DELIVERED
-                || current == MovementType.OrderStatus.CANCELLED && next != MovementType.OrderStatus.CANCELLED) {
-            throw new InvalidStateTransitionException("Invalid order status transition: " + current + " -> " + next);
+    private Order lockedOrder(Long id) {
+        return loadOrder.lockById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Order not found : " + id));
+    }
+
+    private void requireCompletePayment(Order order) {
+        BigDecimal completed = loadPayment.sumAmountByOrderIdAndStatusIn(order.getId(), COMPLETED_STATUS);
+        if (!order.isCoveredBy(completed)) {
+            throw new InvalidStateTransitionException("Order " + order.getId()
+                    + " cannot be delivered: completed payments (" + completed
+                    + ") do not cover the net amount due (" + order.getNetAmountDue() + ")");
         }
     }
 

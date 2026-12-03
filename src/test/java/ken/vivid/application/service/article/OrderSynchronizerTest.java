@@ -1,6 +1,8 @@
 package ken.vivid.application.service.article;
 
 import ken.vivid.application.port.output.article.LoadArticle;
+import ken.vivid.application.port.output.event.PublishDomainEvent;
+import ken.vivid.application.port.output.payment.LoadPayment;
 import ken.vivid.application.port.output.order.LoadOrder;
 import ken.vivid.application.port.output.order.SaveOrder;
 import ken.vivid.domain.dto.ArticleStatus;
@@ -8,6 +10,7 @@ import ken.vivid.domain.dto.MovementType;
 import ken.vivid.domain.entities.article.Article;
 import ken.vivid.domain.entities.order.Order;
 import ken.vivid.domain.entities.payment.PaymentStatus;
+import ken.vivid.domain.event.OrderTotalChanged;
 import ken.vivid.domain.exception.InvalidStateTransitionException;
 import ken.vivid.domain.exception.ResourceNotFoundException;
 import org.junit.jupiter.api.BeforeEach;
@@ -18,6 +21,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
+import java.util.EnumSet;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -29,6 +33,7 @@ import static ken.vivid.support.ArticleTestBuilder.applied;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.lenient;
@@ -45,13 +50,18 @@ class OrderSynchronizerTest {
     @Mock
     private LoadArticle loadArticle;
     @Mock
+    private LoadPayment loadPayment;
+    @Mock
+    private PublishDomainEvent publishDomainEvent;
+    @Mock
     private Clock clock;
     @InjectMocks
     private OrderSynchronizer orderSynchronizer;
 
     @BeforeEach
-    void setClock() {
+    void setDefaults() {
         lenient().when(clock.instant()).thenReturn(NOW);
+        lenient().when(loadPayment.sumAmountByOrderIdAndStatusIn(any(), any())).thenReturn(BigDecimal.ZERO);
     }
 
     @Test
@@ -87,9 +97,41 @@ class OrderSynchronizerTest {
     }
 
     @Test
+    void totalIncreaseReopensCompletedPaymentAndPublishesChange() {
+        Order order = anOrder(MovementType.OrderStatus.IN_PROGRESS, PaymentStatus.COMPLETED);
+        given(loadOrder.loadOrderById(10L)).willReturn(Optional.of(order));
+        given(loadArticle.loadByOrderId(10L)).willReturn(List.of(
+                anArticle().withStatus(ArticleStatus.WASHING)
+                        .withServices(List.of(applied(ken.vivid.domain.dto.ServiceType.WASH, "1500"))).build()));
+        given(loadPayment.sumAmountByOrderIdAndStatusIn(10L, EnumSet.of(PaymentStatus.COMPLETED)))
+                .willReturn(new BigDecimal("1000.00"));
+        given(saveOrder.save(order)).willReturn(order);
+
+        orderSynchronizer.synchronize(10L);
+
+        assertThat(order.getPaymentStatus()).isEqualTo(PaymentStatus.PENDING);
+        verify(publishDomainEvent).publish(new OrderTotalChanged(10L,
+                new BigDecimal("1000.00"), new BigDecimal("1500.00"), new BigDecimal("1000.00")));
+    }
+
+    @Test
+    void unchangedTotalPublishesNoEvent() {
+        Order order = Order.create(10L, 7L, LocalDate.of(2026, 1, 1), null, null,
+                MovementType.OrderStatus.RECEIVED, PaymentStatus.PENDING, null,
+                BigDecimal.ZERO, BigDecimal.ZERO, NOW, NOW);
+        given(loadOrder.loadOrderById(10L)).willReturn(Optional.of(order));
+        given(loadArticle.loadByOrderId(10L)).willReturn(List.of());
+        given(saveOrder.save(order)).willReturn(order);
+
+        orderSynchronizer.synchronize(10L);
+
+        verify(publishDomainEvent, org.mockito.Mockito.never()).publish(any());
+    }
+
+    @Test
     void rejectsSynchronizationForLockedOrders() {
         given(loadOrder.loadOrderById(10L)).willReturn(Optional.of(
-                anOrder(MovementType.OrderStatus.IN_PROGRESS, PaymentStatus.COMPLETED)));
+                anOrder(MovementType.OrderStatus.DELIVERED, PaymentStatus.COMPLETED)));
 
         assertThatThrownBy(() -> orderSynchronizer.synchronize(10L))
                 .isInstanceOf(InvalidStateTransitionException.class);

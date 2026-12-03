@@ -1,29 +1,41 @@
 package ken.vivid.application.service.article;
 
 import ken.vivid.application.port.output.article.LoadArticle;
+import ken.vivid.application.port.output.event.PublishDomainEvent;
 import ken.vivid.application.port.output.order.LoadOrder;
 import ken.vivid.application.port.output.order.SaveOrder;
+import ken.vivid.application.port.output.payment.LoadPayment;
 import ken.vivid.domain.dto.ArticleStatus;
 import ken.vivid.domain.entities.article.Article;
 import ken.vivid.domain.entities.order.Order;
+import ken.vivid.domain.entities.payment.PaymentStatus;
+import ken.vivid.domain.event.OrderTotalChanged;
 import ken.vivid.domain.exception.InvalidStateTransitionException;
 import ken.vivid.domain.exception.ResourceNotFoundException;
 
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.util.EnumSet;
 import java.util.List;
 
 public class OrderSynchronizer {
 
+    private static final EnumSet<PaymentStatus> COMPLETED_STATUS = EnumSet.of(PaymentStatus.COMPLETED);
+
     private final LoadOrder loadOrder;
     private final SaveOrder saveOrder;
     private final LoadArticle loadArticle;
+    private final LoadPayment loadPayment;
+    private final PublishDomainEvent publishDomainEvent;
     private final Clock clock;
 
-    public OrderSynchronizer(LoadOrder loadOrder, SaveOrder saveOrder, LoadArticle loadArticle, Clock clock) {
+    public OrderSynchronizer(LoadOrder loadOrder, SaveOrder saveOrder, LoadArticle loadArticle,
+                             LoadPayment loadPayment, PublishDomainEvent publishDomainEvent, Clock clock) {
         this.loadOrder = loadOrder;
         this.saveOrder = saveOrder;
         this.loadArticle = loadArticle;
+        this.loadPayment = loadPayment;
+        this.publishDomainEvent = publishDomainEvent;
         this.clock = clock;
     }
 
@@ -41,10 +53,18 @@ public class OrderSynchronizer {
                 .allMatch(article -> article.getStatus() == ArticleStatus.COMPLETED);
         boolean anyArticleStarted = articles.stream()
                 .anyMatch(article -> article.getStatus() != ArticleStatus.PENDING);
+        BigDecimal previousTotal = order.getTotalAmount();
+        BigDecimal completedPayments = loadPayment.sumAmountByOrderIdAndStatusIn(orderId, COMPLETED_STATUS);
 
         var now = clock.instant();
         order.applyArticlesTotal(total, now);
         order.syncStatusFromArticles(allCompleted, anyArticleStarted, now);
-        return saveOrder.save(order);
+        order.applyCompletedPayments(completedPayments, now);
+        Order saved = saveOrder.save(order);
+
+        if (previousTotal.compareTo(total) != 0) {
+            publishDomainEvent.publish(new OrderTotalChanged(orderId, previousTotal, total, completedPayments));
+        }
+        return saved;
     }
 }
