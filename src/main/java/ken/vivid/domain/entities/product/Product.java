@@ -23,10 +23,20 @@ public class Product {
         this.updatedAt = updatedAt;
     }
 
-    public static Product createProduct(Long id, String name, BigDecimal thresholdValue, MeasurementUnit measurementUnit, Instant createdAt, Instant updatedAt) {
+    public static Product createProduct(String name, BigDecimal thresholdValue, MeasurementUnit measurementUnit, Instant now) {
+        validate(name, thresholdValue, measurementUnit, now, now);
+        return new Product(null, name, thresholdValue, measurementUnit, now, now);
+    }
+
+    public static Product restoreProduct(Long id, String name, BigDecimal thresholdValue, MeasurementUnit measurementUnit, Instant createdAt, Instant updatedAt) {
         if (id == null) {
             throw new IllegalArgumentException("ID cannot be null");
         }
+        validate(name, thresholdValue, measurementUnit, createdAt, updatedAt);
+        return new Product(id, name, thresholdValue, measurementUnit, createdAt, updatedAt);
+    }
+
+    private static void validate(String name, BigDecimal thresholdValue, MeasurementUnit measurementUnit, Instant createdAt, Instant updatedAt) {
         if (name == null || name.trim().isEmpty()) {
             throw new IllegalArgumentException("Name cannot be null or empty");
         }
@@ -42,7 +52,6 @@ public class Product {
         if (updatedAt.isAfter(Instant.now())) {
             throw new IllegalArgumentException("Updated at date cannot be in the future");
         }
-        return new Product(id, name, thresholdValue, measurementUnit, createdAt, updatedAt);
     }
 
     public Long getId() {

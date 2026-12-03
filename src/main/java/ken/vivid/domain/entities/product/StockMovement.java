@@ -46,11 +46,14 @@ public class StockMovement {
         if (userId == null) {
             throw new IllegalArgumentException("User ID cannot be null");
         }
-        if (quantity == null || quantity.compareTo(BigDecimal.ZERO) < 0) {
-            throw new IllegalArgumentException("Quantity cannot be null or negative");
+        if (quantity == null) {
+            throw new IllegalArgumentException("Quantity cannot be null");
         }
         if (movementType == null) {
             throw new IllegalArgumentException("Movement type cannot be null");
+        }
+        if (quantity.signum() < 0 && movementType != MovementType.ADJUSTMENT) {
+            throw new IllegalArgumentException("Quantity cannot be negative unless it is an adjustment");
         }
         if (notes == null || notes.isBlank()) {
             throw new IllegalArgumentException("Notes cannot be null or blank");

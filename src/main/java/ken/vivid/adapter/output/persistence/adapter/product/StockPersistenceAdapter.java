@@ -2,6 +2,7 @@ package ken.vivid.adapter.output.persistence.adapter.product;
 
 import ken.vivid.adapter.output.persistence.jpaEntities.product.StockJpaEntity;
 import ken.vivid.adapter.output.persistence.jpaRepositories.product.StockJpaRepository;
+import ken.vivid.application.port.output.product.stock.DebitStock;
 import ken.vivid.application.port.output.product.stock.LoadStock;
 import ken.vivid.application.port.output.product.stock.SaveStock;
 import ken.vivid.domain.entities.product.Stock;
@@ -19,7 +20,7 @@ import java.util.Optional;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-public class StockPersistenceAdapter implements LoadStock, SaveStock {
+public class StockPersistenceAdapter implements LoadStock, SaveStock, DebitStock {
 
     private final StockJpaRepository jpaRepository;
 
@@ -58,6 +59,11 @@ public class StockPersistenceAdapter implements LoadStock, SaveStock {
         log.info("Saving stock batch for productId={} quantity={}", stock.getProductId(), stock.getQuantity());
         StockJpaEntity saved = jpaRepository.save(toEntity(stock));
         return toDomain(saved);
+    }
+
+    @Override
+    public boolean debit(Long batchId, BigDecimal quantity, Instant now) {
+        return jpaRepository.debit(batchId, quantity, now) == 1;
     }
 
     private Stock toDomain(StockJpaEntity entity) {

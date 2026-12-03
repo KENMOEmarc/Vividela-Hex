@@ -44,9 +44,22 @@ class ProductTest {
     }
 
     @Test
-    @DisplayName("Rejects a null identifier")
-    void createProductShouldRejectNullId() {
-        assertThatThrownBy(() -> ProductTestBuilder.aProduct().withId(null).build())
+    @DisplayName("Creates a new product without identifier")
+    void newProductShouldHaveNoIdAndSameCreationAndUpdateDate() {
+        Instant now = Instant.now().minusSeconds(5);
+
+        Product product = Product.createProduct("Sugar", BigDecimal.TEN, MeasurementUnit.KG, now);
+
+        assertThat(product.getId()).isNull();
+        assertThat(product.getCreatedAt()).isEqualTo(now);
+        assertThat(product.getUpdatedAt()).isEqualTo(now);
+    }
+
+    @Test
+    @DisplayName("Restores a persisted product and rejects a null identifier")
+    void restoreProductShouldRejectNullId() {
+        assertThatThrownBy(() -> Product.restoreProduct(null, "Sugar", BigDecimal.TEN, MeasurementUnit.KG,
+                Instant.now().minusSeconds(5), Instant.now().minusSeconds(5)))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("ID");
     }

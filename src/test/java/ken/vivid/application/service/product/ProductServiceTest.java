@@ -73,22 +73,23 @@ class ProductServiceTest {
             given(loadProduct.existsByName("Flour T55")).willReturn(true);
 
             assertThatThrownBy(() -> productService.create(
-                    new CreateProductCommand(1L, "Flour T55", BigDecimal.TEN, MeasurementUnit.KG)))
+                    new CreateProductCommand("Flour T55", BigDecimal.TEN, MeasurementUnit.KG)))
                     .isInstanceOf(DuplicateResourceException.class);
 
             verifyNoInteractions(saveProduct);
         }
 
         @Test
-//Fixed!   --    @Disabled("Issue: Product.createProduct rejects the null id passed by ProductService.create")
         @DisplayName("creates the product and persists it when the name is free")
         void createShouldSaveANewProduct() {
             given(loadProduct.existsByName("Flour T55")).willReturn(false);
             given(saveProduct.save(any(Product.class))).willAnswer(invocation -> invocation.getArgument(0));
             //When
-            productService.create(new CreateProductCommand(1L, "Flour T55", BigDecimal.TEN, MeasurementUnit.KG));
+            productService.create(new CreateProductCommand("Flour T55", BigDecimal.TEN, MeasurementUnit.KG));
             //Then
             verify(saveProduct).save(productCaptor.capture());
+            assertThat(productCaptor.getValue().getId()).isNull();
+            assertThat(productCaptor.getValue().getCreatedAt()).isEqualTo(clock.instant());
             assertThat(productCaptor.getValue().getName()).isEqualTo("Flour T55");
             assertThat(productCaptor.getValue().getThresholdValue()).isEqualByComparingTo("10");
             assertThat(productCaptor.getValue().getMeasurementUnit()).isEqualTo(MeasurementUnit.KG);

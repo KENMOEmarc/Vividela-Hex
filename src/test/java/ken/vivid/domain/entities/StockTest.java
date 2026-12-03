@@ -82,6 +82,28 @@ class StockTest {
     }
 
     @Test
+    @DisplayName("Rejects an expiration date less than one week away at creation")
+    void createStockShouldRejectExpirationWithinOneWeek() {
+        Instant now = Instant.parse("2025-01-01T10:00:00Z");
+
+        assertThatThrownBy(() -> Stock.createStock(1L, BigDecimal.TEN, now, now, BigDecimal.ONE,
+                now.plus(6, ChronoUnit.DAYS)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("one week");
+    }
+
+    @Test
+    @DisplayName("Accepts an expiration date of exactly one week at creation")
+    void createStockShouldAcceptExpirationOfOneWeek() {
+        Instant now = Instant.parse("2025-01-01T10:00:00Z");
+
+        Stock stock = Stock.createStock(1L, BigDecimal.TEN, now, now, BigDecimal.ONE,
+                now.plus(7, ChronoUnit.DAYS));
+
+        assertThat(stock.getExpirationDate()).isEqualTo(now.plus(7, ChronoUnit.DAYS));
+    }
+
+    @Test
     @DisplayName("Rejects a null identifier")
     void createStockShouldRejectNullId() {
         assertThatThrownBy(() -> StockTestBuilder.aBatch().withId(null).build())

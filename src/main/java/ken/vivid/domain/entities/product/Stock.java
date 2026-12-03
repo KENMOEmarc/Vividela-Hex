@@ -2,6 +2,8 @@ package ken.vivid.domain.entities.product;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 
 public class Stock {
     private final Long id;
@@ -27,6 +29,9 @@ public class Stock {
 
     public static Stock createStock(Long productId, BigDecimal quantity, Instant now,
                                     Instant entryDate, BigDecimal unitPrice, Instant expirationDate) {
+        if (expirationDate != null && toDay(expirationDate).isBefore(toDay(now).plusWeeks(1))) {
+            throw new IllegalArgumentException("Expiration date must be at least one week from today");
+        }
         return build(null, productId, quantity, now, entryDate,
                 unitPrice == null ? BigDecimal.ZERO : unitPrice, expirationDate, now);
     }
@@ -38,6 +43,10 @@ public class Stock {
         }
         return build(id, productId, quantity, updatedAt, entryDate,
                 unitPrice == null ? BigDecimal.ZERO : unitPrice, expirationDate, createdAt);
+    }
+
+    private static LocalDate toDay(Instant instant) {
+        return instant.atZone(ZoneOffset.UTC).toLocalDate();
     }
 
     private static Stock build(Long id, Long productId, BigDecimal quantity, Instant updatedAt,
