@@ -10,7 +10,10 @@ CREATE TABLE IF NOT EXISTS service_prices (
     clothing_type VARCHAR(50)    NOT NULL,
     service       VARCHAR(50)    NOT NULL,
     price         DECIMAL(10, 2) NOT NULL,
-    active        BOOLEAN        NOT NULL DEFAULT TRUE
+    active        BIT(1)         NOT NULL DEFAULT b'1',
+    created_at    TIMESTAMP(6)   NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    UNIQUE KEY uq_service_price_clothing_service (clothing_type, service),
+    CONSTRAINT chk_service_price_positive CHECK (price > 0)
 );
 
 -- Articles table (AUTO_INCREMENT = 5 to align IDs 5 to 17)
@@ -18,11 +21,13 @@ CREATE TABLE IF NOT EXISTS articles (
     id            BIGINT AUTO_INCREMENT PRIMARY KEY,
     order_id      BIGINT       NOT NULL,
     clothing_type VARCHAR(50)  NOT NULL,
-    size          VARCHAR(20),
-    fabric        VARCHAR(50),
+    size          VARCHAR(20)  NOT NULL,
+    fabric        VARCHAR(50)  NOT NULL,
     color         VARCHAR(50),
     distinction   VARCHAR(255),
     status        VARCHAR(50)  NOT NULL DEFAULT 'PENDING',
+    created_at    TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    updated_at    TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
     FOREIGN KEY (order_id) REFERENCES orders (id) ON DELETE CASCADE
 ) AUTO_INCREMENT = 5;
 
@@ -32,6 +37,8 @@ CREATE TABLE IF NOT EXISTS article_services (
     article_id    BIGINT         NOT NULL,
     service       VARCHAR(50)    NOT NULL,
     applied_price DECIMAL(10, 2) NOT NULL,
+    position      INT            NOT NULL DEFAULT 0,
+    UNIQUE KEY uq_article_service (article_id, service),
     FOREIGN KEY (article_id) REFERENCES articles (id) ON DELETE CASCADE
 );
 
@@ -72,134 +79,8 @@ CREATE TABLE IF NOT EXISTS notifications (
 );
 
 -- ============================================================
--- 1. SERVICE PRICES (108 requêtes)
+-- 1. SERVICE PRICES
 -- ============================================================
-
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('SHIRT', 'WASH', 500, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('SHIRT', 'IRON', 300, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('SHIRT', 'DRY_CLEAN', 1500, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('SHIRT', 'STAIN_REMOVAL', 1000, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('SHIRT', 'DEYING', 1800, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('SHIRT', 'ALTERATION', 1200, TRUE);
-
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('T_SHIRT', 'WASH', 400, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('T_SHIRT', 'IRON', 200, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('T_SHIRT', 'DRY_CLEAN', 1200, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('T_SHIRT', 'STAIN_REMOVAL', 900, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('T_SHIRT', 'DEYING', 1500, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('T_SHIRT', 'ALTERATION', 1000, TRUE);
-
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('PANTS', 'WASH', 800, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('PANTS', 'IRON', 500, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('PANTS', 'DRY_CLEAN', 2000, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('PANTS', 'STAIN_REMOVAL', 1500, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('PANTS', 'DEYING', 2500, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('PANTS', 'ALTERATION', 2000, TRUE);
-
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('JEANS', 'WASH', 900, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('JEANS', 'IRON', 500, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('JEANS', 'DRY_CLEAN', 2200, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('JEANS', 'STAIN_REMOVAL', 1600, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('JEANS', 'DEYING', 2700, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('JEANS', 'ALTERATION', 2200, TRUE);
-
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('SKIRT', 'WASH', 900, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('SKIRT', 'IRON', 600, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('SKIRT', 'DRY_CLEAN', 1800, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('SKIRT', 'STAIN_REMOVAL', 1200, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('SKIRT', 'DEYING', 2200, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('SKIRT', 'ALTERATION', 1800, TRUE);
-
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('DRESS', 'WASH', 1000, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('DRESS', 'IRON', 700, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('DRESS', 'DRY_CLEAN', 2500, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('DRESS', 'STAIN_REMOVAL', 1800, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('DRESS', 'DEYING', 3000, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('DRESS', 'ALTERATION', 2500, TRUE);
-
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('JACKET', 'WASH', 1500, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('JACKET', 'IRON', 700, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('JACKET', 'DRY_CLEAN', 3000, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('JACKET', 'STAIN_REMOVAL', 2000, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('JACKET', 'DEYING', 3500, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('JACKET', 'ALTERATION', 3000, TRUE);
-
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('COAT', 'WASH', 2000, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('COAT', 'IRON', 1000, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('COAT', 'DRY_CLEAN', 4000, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('COAT', 'STAIN_REMOVAL', 2500, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('COAT', 'DEYING', 4500, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('COAT', 'ALTERATION', 3500, TRUE);
-
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('SWEATER', 'WASH', 800, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('SWEATER', 'IRON', 500, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('SWEATER', 'DRY_CLEAN', 1800, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('SWEATER', 'STAIN_REMOVAL', 1200, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('SWEATER', 'DEYING', 2200, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('SWEATER', 'ALTERATION', 1800, TRUE);
-
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('BLOUSE', 'WASH', 600, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('BLOUSE', 'IRON', 300, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('BLOUSE', 'DRY_CLEAN', 1500, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('BLOUSE', 'STAIN_REMOVAL', 1000, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('BLOUSE', 'DEYING', 1800, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('BLOUSE', 'ALTERATION', 1200, TRUE);
-
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('UNDERWEAR', 'WASH', 200, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('UNDERWEAR', 'IRON', 100, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('UNDERWEAR', 'DRY_CLEAN', 600, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('UNDERWEAR', 'STAIN_REMOVAL', 500, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('UNDERWEAR', 'DEYING', 800, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('UNDERWEAR', 'ALTERATION', 700, TRUE);
-
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('SOCKS', 'WASH', 100, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('SOCKS', 'IRON', 50, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('SOCKS', 'DRY_CLEAN', 400, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('SOCKS', 'STAIN_REMOVAL', 300, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('SOCKS', 'DEYING', 500, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('SOCKS', 'ALTERATION', 500, TRUE);
-
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('SUIT', 'WASH', 2500, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('SUIT', 'IRON', 1200, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('SUIT', 'DRY_CLEAN', 5000, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('SUIT', 'STAIN_REMOVAL', 3000, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('SUIT', 'DEYING', 6000, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('SUIT', 'ALTERATION', 4000, TRUE);
-
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('VEST', 'WASH', 600, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('VEST', 'IRON', 300, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('VEST', 'DRY_CLEAN', 1500, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('VEST', 'STAIN_REMOVAL', 1000, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('VEST', 'DEYING', 1800, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('VEST', 'ALTERATION', 1200, TRUE);
-
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('SHORTS', 'WASH', 500, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('SHORTS', 'IRON', 300, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('SHORTS', 'DRY_CLEAN', 1300, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('SHORTS', 'STAIN_REMOVAL', 900, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('SHORTS', 'DEYING', 1600, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('SHORTS', 'ALTERATION', 1000, TRUE);
-
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('SCARF', 'WASH', 400, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('SCARF', 'IRON', 200, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('SCARF', 'DRY_CLEAN', 1200, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('SCARF', 'STAIN_REMOVAL', 800, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('SCARF', 'DEYING', 1500, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('SCARF', 'ALTERATION', 900, TRUE);
-
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('GLOVES', 'WASH', 400, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('GLOVES', 'IRON', 150, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('GLOVES', 'DRY_CLEAN', 1000, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('GLOVES', 'STAIN_REMOVAL', 800, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('GLOVES', 'DEYING', 1400, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('GLOVES', 'ALTERATION', 900, TRUE);
-
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('BELT', 'WASH', 300, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('BELT', 'IRON', 100, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('BELT', 'DRY_CLEAN', 800, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('BELT', 'STAIN_REMOVAL', 700, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('BELT', 'DEYING', 1200, TRUE);
-INSERT INTO service_prices (clothing_type, service, price, active) VALUES ('BELT', 'ALTERATION', 1000, TRUE);
 
 -- ============================================================
 -- 2. COMMANDES (5 requêtes)
@@ -249,7 +130,7 @@ INSERT INTO articles (order_id, clothing_type, size, fabric, color, distinction,
 VALUES (5, 'SHIRT', 'XL', 'COTTON', 'Blanc', 'Chemise cérémonie', 'PACKED');
 
 INSERT INTO articles (order_id, clothing_type, size, fabric, color, distinction, status)
-VALUES (5, 'BELT', 'UNIQUE', 'LEATHER', 'Noir', 'Ceinture cuir', 'PACKED');
+VALUES (5, 'BELT', 'UNIQUE', 'SYNTHETIC', 'Noir', 'Ceinture cuir', 'PACKED');
 
 INSERT INTO articles (order_id, clothing_type, size, fabric, color, distinction, status)
 VALUES (6, 'COAT', 'XL', 'WOOL', 'Marron', 'Manteau hiver', 'COMPLETED');
