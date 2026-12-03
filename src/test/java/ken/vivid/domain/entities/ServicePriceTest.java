@@ -2,7 +2,7 @@ package ken.vivid.domain.entities;
 
 import ken.vivid.domain.dto.ClothingType;
 import ken.vivid.domain.dto.ServiceType;
-import ken.vivid.domain.entities.service.ServicePrice;
+import ken.vivid.domain.entities.article.ServicePrice;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;

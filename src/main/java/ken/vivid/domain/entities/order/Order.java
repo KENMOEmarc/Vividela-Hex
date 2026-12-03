@@ -6,6 +6,7 @@ import ken.vivid.domain.entities.payment.PaymentStatus;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 
 public class Order {
     private Long id;
@@ -98,6 +99,37 @@ public class Order {
         }
         this.paymentStatus = newStatus;
         this.updatedAt = now;
+    }
+
+    public boolean isLocked() {
+        return status == MovementType.OrderStatus.DELIVERED
+                || status == MovementType.OrderStatus.CANCELLED
+                || paymentStatus == PaymentStatus.COMPLETED;
+    }
+
+    public void applyArticlesTotal(BigDecimal articlesTotal, Instant now) {
+        if (articlesTotal == null || articlesTotal.signum() < 0 || now == null) {
+            throw new IllegalArgumentException("Article total and update time must be valid");
+        }
+        totalAmount = articlesTotal;
+        if (discountAmount.compareTo(totalAmount) > 0) {
+            discountAmount = totalAmount;
+        }
+        updatedAt = now;
+    }
+
+    public void syncStatusFromArticles(boolean allCompleted, boolean anyInProgress, Instant now) {
+        if (now == null) {
+            throw new IllegalArgumentException("Update time cannot be null");
+        }
+        if (allCompleted) {
+            status = MovementType.OrderStatus.READY;
+        } else if (anyInProgress) {
+            status = MovementType.OrderStatus.IN_PROGRESS;
+        } else if (status == MovementType.OrderStatus.READY || status == MovementType.OrderStatus.IN_PROGRESS) {
+            status = MovementType.OrderStatus.PENDING;
+        }
+        updatedAt = now;
     }
 
     public BigDecimal getNetAmountDue() {

@@ -1,6 +1,8 @@
 package ken.vivid.support;
 
 import ken.vivid.domain.dto.ClothingType;
+import ken.vivid.domain.dto.FabricType;
+import ken.vivid.domain.dto.SizeType;
 import ken.vivid.domain.dto.ServiceType;
 import ken.vivid.domain.entities.article.AppliedService;
 import ken.vivid.domain.entities.article.Article;
@@ -9,6 +11,7 @@ import ken.vivid.domain.dto.ArticleStatus;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.time.Instant;
 
 /**
  * Test builder for {@link Article}.
@@ -21,8 +24,8 @@ public final class ArticleTestBuilder {
     private Long id = 1L;
     private Long orderId = 10L;
     private ClothingType clothingType = ClothingType.SHIRT;
-    private String size = "M";
-    private String fabric = "COTTON";
+    private SizeType size = SizeType.M;
+    private FabricType fabric = FabricType.COTTON;
     private String color = "Blue";
     private String distinction = null;
     private ArticleStatus status = ArticleStatus.PENDING;
@@ -55,14 +58,22 @@ public final class ArticleTestBuilder {
         return this;
     }
 
-    public ArticleTestBuilder withSize(String size) {
+    public ArticleTestBuilder withSize(SizeType size) {
         this.size = size;
         return this;
     }
 
-    public ArticleTestBuilder withFabric(String fabric) {
+    public ArticleTestBuilder withSize(String size) {
+        return withSize(size == null ? null : SizeType.valueOf(size));
+    }
+
+    public ArticleTestBuilder withFabric(FabricType fabric) {
         this.fabric = fabric;
         return this;
+    }
+
+    public ArticleTestBuilder withFabric(String fabric) {
+        return withFabric(fabric == null ? null : FabricType.valueOf(fabric));
     }
 
     public ArticleTestBuilder withColor(String color) {
@@ -86,6 +97,7 @@ public final class ArticleTestBuilder {
     }
 
     public Article build() {
-        return Article.create(id, orderId, clothingType, size, fabric, color, distinction, status, services);
+        return Article.create(id, orderId, clothingType, size, fabric, color, distinction, status, services,
+                Instant.EPOCH);
     }
 }

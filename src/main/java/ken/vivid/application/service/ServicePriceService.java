@@ -2,6 +2,7 @@ package ken.vivid.application.service;
 
 import ken.vivid.domain.exception.DuplicateResourceException;
 import ken.vivid.domain.exception.InvalidRequestException;
+import ken.vivid.domain.exception.InvalidStateTransitionException;
 import ken.vivid.domain.exception.ResourceNotFoundException;
 import ken.vivid.application.port.input.serviceprice.DeleteServicePriceUseCase;
 import ken.vivid.application.port.input.serviceprice.GetServicePriceUseCase;
@@ -11,11 +12,14 @@ import ken.vivid.application.port.input.serviceprice.createServicePrice.CreateSe
 import ken.vivid.application.port.input.serviceprice.updateServicePrice.UpdateServicePriceCommand;
 import ken.vivid.application.port.input.serviceprice.updateServicePrice.UpdateServicePriceUseCase;
 import ken.vivid.application.port.output.serviceprice.DeleteServicePrice;
+import ken.vivid.application.port.output.serviceprice.CheckServicePriceUsage;
 import ken.vivid.application.port.output.serviceprice.LoadServicePriceCatalog;
 import ken.vivid.application.port.output.serviceprice.SaveServicePrice;
 import ken.vivid.domain.dto.ClothingType;
-import ken.vivid.domain.entities.service.ServicePrice;
+import ken.vivid.domain.entities.article.ServicePrice;
 
+import java.time.Clock;
+import java.math.BigDecimal;
 import java.util.List;
 
 /**
@@ -25,10 +29,10 @@ import java.util.List;
  * <ul>
  *     <li>there is at most one entry per (clothing type, service) pair, whether
  *     it is active or not;</li>
- *     <li>a new entry is created ACTIVE;</li>
- *     <li>only the price of an entry can be changed (clothing type and service
- *     identify it); price changes never alter the prices already frozen on
- *     existing articles;</li>
+ *     <li>a new entry defaults to ACTIVE unless the request explicitly sets its status;</li>
+ *     <li>the price and active flag can change (clothing type and service
+ *     identify the entry); price changes never alter prices already frozen
+ *     on existing articles;</li>
  *     <li>activating / deactivating is idempotent: nothing is saved when the
  *     entry is already in the requested state;</li>
  *     <li>domain validation errors on user input (price) are reported as
@@ -41,12 +45,17 @@ public class ServicePriceService implements CreateServicePriceUseCase, GetServic
     private final LoadServicePriceCatalog loadCatalog;
     private final SaveServicePrice saveServicePrice;
     private final DeleteServicePrice deleteServicePrice;
+    private final CheckServicePriceUsage checkServicePriceUsage;
+    private final Clock clock;
 
     public ServicePriceService(LoadServicePriceCatalog loadCatalog, SaveServicePrice saveServicePrice,
-                               DeleteServicePrice deleteServicePrice) {
+                               DeleteServicePrice deleteServicePrice, CheckServicePriceUsage checkServicePriceUsage,
+                               Clock clock) {
         this.loadCatalog = loadCatalog;
         this.saveServicePrice = saveServicePrice;
         this.deleteServicePrice = deleteServicePrice;
+        this.checkServicePriceUsage = checkServicePriceUsage;
+        this.clock = clock;
     }
 
     @Override
@@ -63,8 +72,8 @@ public class ServicePriceService implements CreateServicePriceUseCase, GetServic
         }
         ServicePrice servicePrice;
         try {
-            servicePrice = ServicePrice.create(null, command.clothingType(), command.service(),
-                    command.price(), true);
+            servicePrice = ServicePrice.create(command.clothingType(), command.service(),
+                    command.price(), command.active(), clock.instant());
         } catch (IllegalArgumentException e) {
             throw new InvalidRequestException(e.getMessage());
         }
@@ -87,12 +96,30 @@ public class ServicePriceService implements CreateServicePriceUseCase, GetServic
     }
 
     @Override
+    public List<ServicePrice> getAll() {
+        return loadCatalog.loadAll();
+    }
+
+    @Override
     public ServicePrice update(UpdateServicePriceCommand command) {
-        ServicePrice servicePrice = getById(command.servicePriceId());
+        ServicePrice servicePrice = getById(command.id());
+        if (command.price() == null) {
+            throw new InvalidRequestException("Price is required");
+        }
+        BigDecimal originalPrice = servicePrice.getPrice();
+        boolean originalActive = servicePrice.isActive();
         try {
             servicePrice.changePrice(command.price());
         } catch (IllegalArgumentException e) {
             throw new InvalidRequestException(e.getMessage());
+        }
+        if (command.active() != null) {
+            if (command.active()) servicePrice.activate();
+            else servicePrice.deactivate();
+        }
+        if (servicePrice.getPrice().compareTo(originalPrice) == 0
+                && servicePrice.isActive() == originalActive) {
+            return servicePrice;
         }
         return saveServicePrice.save(servicePrice);
     }
@@ -119,7 +146,11 @@ public class ServicePriceService implements CreateServicePriceUseCase, GetServic
 
     @Override
     public void delete(Long id) {
-        getById(id);
+        ServicePrice servicePrice = getById(id);
+        if (checkServicePriceUsage.isApplied(servicePrice.getClothingType(), servicePrice.getService())) {
+            throw new InvalidStateTransitionException(
+                    "Service price is applied to an article; deactivate it rather than deleting it");
+        }
         deleteServicePrice.delete(id);
     }
 }

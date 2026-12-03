@@ -7,6 +7,7 @@ import ken.vivid.application.port.input.order.updateOrder.UpdateOrderCommand;
 import ken.vivid.application.port.output.order.DeleteOrder;
 import ken.vivid.application.port.output.order.LoadOrder;
 import ken.vivid.application.port.output.order.SaveOrder;
+import ken.vivid.application.service.article.OrderSynchronizer;
 import ken.vivid.domain.dto.MovementType;
 import ken.vivid.domain.entities.order.Order;
 import ken.vivid.domain.entities.payment.PaymentStatus;
@@ -46,6 +47,8 @@ class OrderServiceTest {
     private SaveOrder saveOrder;
     @Mock
     private DeleteOrder deleteOrder;
+    @Mock
+    private OrderSynchronizer orderSynchronizer;
 
     @Spy
     private Clock clock = Clock.fixed(Instant.parse("2025-01-01T10:00:00Z"), ZoneOffset.UTC);
@@ -138,6 +141,21 @@ class OrderServiceTest {
             assertThat(updated.getTotalAmount()).isEqualByComparingTo("125.00");
             assertThat(updated.getDiscountAmount()).isEqualByComparingTo("10.00");
             verify(saveOrder).save(order);
+        }
+
+        @Test
+        @DisplayName("synchronizes after updating an order that is still editable")
+        void updateShouldSynchronizeEditableOrder() {
+            Order order = anOrder(1L, MovementType.OrderStatus.RECEIVED, PaymentStatus.PENDING);
+            given(loadOrder.loadOrderById(1L)).willReturn(Optional.of(order));
+            given(saveOrder.save(any(Order.class))).willAnswer(invocation -> invocation.getArgument(0));
+            given(orderSynchronizer.synchronize(1L)).willReturn(order);
+
+            orderService.update(new UpdateOrderCommand(
+                    1L, null, MovementType.OrderStatus.IN_PROGRESS, PaymentStatus.PENDING,
+                    "Started", new BigDecimal("125.00"), BigDecimal.ZERO));
+
+            verify(orderSynchronizer).synchronize(1L);
         }
 
         @Test
