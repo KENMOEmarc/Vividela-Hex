@@ -5,4 +5,5 @@ import ken.vivid.domain.dto.ServiceType;
 
 import java.math.BigDecimal;
 
-public record CreateServicePriceCommand(ClothingType clothingType, ServiceType service, BigDecimal price) {}
+public record CreateServicePriceCommand(ClothingType clothingType, ServiceType service, BigDecimal price,
+                                        Boolean active) {}

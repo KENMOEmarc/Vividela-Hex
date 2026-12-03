@@ -13,6 +13,7 @@ import ken.vivid.application.port.output.order.SaveOrder;
 import ken.vivid.domain.dto.MovementType;
 import ken.vivid.domain.entities.order.Order;
 import ken.vivid.domain.entities.payment.PaymentStatus;
+import ken.vivid.application.service.article.OrderSynchronizer;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -25,13 +26,16 @@ public class OrderService implements CreateOrderUseCase, GetOrderUseCase,
     private final LoadOrder loadOrder;
     private final SaveOrder saveOrder;
     private final DeleteOrder deleteOrder;
+    private final OrderSynchronizer orderSynchronizer;
     private final Clock clock;
 
-    public OrderService(LoadOrder loadOrder, SaveOrder saveOrder, DeleteOrder deleteOrder, Clock clock) {
+    public OrderService(LoadOrder loadOrder, SaveOrder saveOrder, DeleteOrder deleteOrder,
+                        OrderSynchronizer orderSynchronizer, Clock clock) {
         this.clock = clock;
         this.loadOrder = loadOrder;
         this.saveOrder = saveOrder;
         this.deleteOrder = deleteOrder;
+        this.orderSynchronizer = orderSynchronizer;
     }
 
     @Override
@@ -61,7 +65,8 @@ public class OrderService implements CreateOrderUseCase, GetOrderUseCase,
         validateTransition(target.getStatus(), command.status());
         target.update(command.expectedDeliveryDate(), command.status(), command.paymentStatus(),
                 command.notes(), command.totalAmount(), command.discountAmount(), clock.instant());
-        return saveOrder.save(target);
+        Order saved = saveOrder.save(target);
+        return target.isLocked() ? saved : orderSynchronizer.synchronize(command.orderId());
     }
 
     @Override

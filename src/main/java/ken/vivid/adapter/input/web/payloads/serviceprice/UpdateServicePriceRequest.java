@@ -11,5 +11,6 @@ import java.math.BigDecimal;
 @Setter
 public class UpdateServicePriceRequest {
     @NotNull @DecimalMin(value = "0.01", inclusive = true) private BigDecimal price;
+    private Boolean active;
 }
 
