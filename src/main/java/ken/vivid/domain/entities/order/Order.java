@@ -71,33 +71,74 @@ public class Order {
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
 
-    public void update(LocalDate expectedDeliveryDate, MovementType.OrderStatus status,
-                       PaymentStatus paymentStatus, String notes,
-                       BigDecimal totalAmount, BigDecimal discountAmount, Instant updatedAt) {
-        if (status == null || paymentStatus == null || totalAmount == null || discountAmount == null
-                || totalAmount.signum() < 0 || discountAmount.signum() < 0
-                || discountAmount.compareTo(totalAmount) > 0
+    public boolean isLocked() {
+        return status == MovementType.OrderStatus.DELIVERED
+                || status == MovementType.OrderStatus.CANCELLED;
+    }
+
+    public void updateDetails(LocalDate expectedDeliveryDate, String notes, BigDecimal discountAmount, Instant now) {
+        if (discountAmount == null || discountAmount.signum() < 0 || discountAmount.compareTo(totalAmount) > 0
                 || expectedDeliveryDate != null && expectedDeliveryDate.isBefore(orderDate)) {
             throw new IllegalArgumentException("Invalid order update");
         }
         this.expectedDeliveryDate = expectedDeliveryDate;
-        this.status = status;
-        this.paymentStatus = paymentStatus;
         this.notes = notes;
-        this.totalAmount = totalAmount;
         this.discountAmount = discountAmount;
-        if (status == MovementType.OrderStatus.DELIVERED && deliveredAt == null) {
-            deliveredAt = LocalDate.now();
-        }
-        this.updatedAt = updatedAt;
+        this.updatedAt = now;
     }
 
-    public void updatePaymentStatus(PaymentStatus newStatus, Instant now) {
-        if (newStatus == null) {
-            throw new IllegalArgumentException("Payment status cannot be null");
-        }
-        this.paymentStatus = newStatus;
+    public void markDelivered(LocalDate deliveryDate, Instant now) {
+        this.status = MovementType.OrderStatus.DELIVERED;
+        this.deliveredAt = deliveryDate;
         this.updatedAt = now;
+    }
+
+    public void markCancelled(Instant now) {
+        this.status = MovementType.OrderStatus.CANCELLED;
+        this.updatedAt = now;
+    }
+
+    public void applyArticlesTotal(BigDecimal articlesTotal, Instant now) {
+        if (articlesTotal == null || articlesTotal.signum() < 0 || now == null) {
+            throw new IllegalArgumentException("Article total and update time must be valid");
+        }
+        totalAmount = articlesTotal;
+        if (discountAmount.compareTo(totalAmount) > 0) {
+            discountAmount = totalAmount;
+        }
+        updatedAt = now;
+    }
+
+    public void syncStatusFromArticles(boolean allCompleted, boolean anyInProgress, Instant now) {
+        if (now == null) {
+            throw new IllegalArgumentException("Update time cannot be null");
+        }
+        if (allCompleted) {
+            status = MovementType.OrderStatus.READY;
+        } else if (anyInProgress) {
+            status = MovementType.OrderStatus.IN_PROGRESS;
+        } else if (status == MovementType.OrderStatus.READY || status == MovementType.OrderStatus.IN_PROGRESS) {
+            status = MovementType.OrderStatus.PENDING;
+        }
+        updatedAt = now;
+    }
+
+    /**
+     * Reconciles the payment status from the sum of COMPLETED payments: COMPLETED once that
+     * sum covers a positive net amount due, PENDING otherwise. A manual REFUNDED status is kept.
+     */
+    public void applyCompletedPayments(BigDecimal completedTotal, Instant now) {
+        if (paymentStatus == PaymentStatus.REFUNDED) {
+            return;
+        }
+        paymentStatus = getNetAmountDue().signum() > 0 && isCoveredBy(completedTotal)
+                ? PaymentStatus.COMPLETED
+                : PaymentStatus.PENDING;
+        updatedAt = now;
+    }
+
+    public boolean isCoveredBy(BigDecimal completedTotal) {
+        return completedTotal.compareTo(getNetAmountDue()) >= 0;
     }
 
     public BigDecimal getNetAmountDue() {

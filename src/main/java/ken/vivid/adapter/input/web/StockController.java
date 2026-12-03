@@ -2,6 +2,7 @@ package ken.vivid.adapter.input.web;
 
 import jakarta.validation.Valid;
 import ken.vivid.adapter.input.web.dto.ProductDto;
+import ken.vivid.adapter.input.web.dto.ProductStockDto;
 import ken.vivid.adapter.input.web.dto.StockDto;
 import ken.vivid.adapter.input.web.payloads.product.AdjustStockRequest;
 import ken.vivid.adapter.input.web.payloads.ApiResponse;
@@ -72,15 +73,10 @@ public class StockController {
     }
 
     @GetMapping("/product/{productId}")
-    public ResponseEntity<ApiResponse<StockDto>> getStockByProduct(@PathVariable Long productId) {
-        log.debug("Request to fetch current stock for productId={}", productId);
-        List<StockDto> batches = getStockUseCase.listAvailableBatchesByProduct(productId).stream()
-                .map(StockDto::from)
-                .toList();
-        StockDto first = batches.stream().findFirst()
-                .orElseThrow(() -> new ResourceNotFoundException("No available stock for product : " + productId));
-        log.debug("Current stock for productId={} resolved to batchId={}", productId, first.id());
-        return ResponseEntity.ok(ApiResponse.success("Stock", first));
+    public ResponseEntity<ApiResponse<ProductStockDto>> getStockByProduct(@PathVariable Long productId) {
+        log.debug("Request to fetch total stock for productId={}", productId);
+        ProductStockDto stock = new ProductStockDto(productId, getStockUseCase.totalQuantityByProduct(productId));
+        return ResponseEntity.ok(ApiResponse.success("Stock", stock));
     }
 
     @PostMapping("/batches")

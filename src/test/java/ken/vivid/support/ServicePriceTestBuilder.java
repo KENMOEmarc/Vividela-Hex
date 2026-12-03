@@ -2,9 +2,10 @@ package ken.vivid.support;
 
 import ken.vivid.domain.dto.ClothingType;
 import ken.vivid.domain.dto.ServiceType;
-import ken.vivid.domain.entities.service.ServicePrice;
+import ken.vivid.domain.entities.article.ServicePrice;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 
 /**
  * Test builder for {@link ServicePrice}.
@@ -56,6 +57,8 @@ public final class ServicePriceTestBuilder {
     }
 
     public ServicePrice build() {
-        return ServicePrice.create(id, clothingType, service, price, active);
+        return id == null
+                ? ServicePrice.create(clothingType, service, price, active, Instant.EPOCH)
+                : ServicePrice.restore(id, clothingType, service, price, active, Instant.EPOCH);
     }
 }

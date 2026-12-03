@@ -2,7 +2,7 @@ package ken.vivid.application.port.output.serviceprice;
 
 import ken.vivid.domain.dto.ClothingType;
 import ken.vivid.domain.dto.ServiceType;
-import ken.vivid.domain.entities.service.ServicePrice;
+import ken.vivid.domain.entities.article.ServicePrice;
 
 import java.util.List;
 import java.util.Optional;

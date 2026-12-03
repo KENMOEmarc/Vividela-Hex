@@ -11,6 +11,9 @@ import java.util.Set;
 public interface LoadPayment {
     Optional<Payment> loadById(Long id);
 
+    /** Loads the payment with a row lock held until the surrounding transaction ends. */
+    Optional<Payment> lockById(Long id);
+
     List<Payment> loadByOrderId(Long orderId);
 
     Optional<Payment> loadByTransactionReference(String transactionReference);

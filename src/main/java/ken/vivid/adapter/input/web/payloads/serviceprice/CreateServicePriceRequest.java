@@ -15,5 +15,6 @@ public class CreateServicePriceRequest {
     @NotNull private ClothingType clothingType;
     @NotNull private ServiceType service;
     @NotNull @DecimalMin(value = "0.01", inclusive = true) private BigDecimal price;
+    private Boolean active;
 }
 

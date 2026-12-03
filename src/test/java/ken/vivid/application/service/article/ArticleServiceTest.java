@@ -10,32 +10,42 @@ import ken.vivid.application.port.input.article.updateArticle.UpdateArticleComma
 import ken.vivid.application.port.output.article.DeleteArticle;
 import ken.vivid.application.port.output.article.LoadArticle;
 import ken.vivid.application.port.output.article.SaveArticle;
+import ken.vivid.application.port.output.TransactionRunner;
+import ken.vivid.application.port.output.event.PublishDomainEvent;
 import ken.vivid.application.port.output.order.LoadOrder;
 import ken.vivid.application.port.output.serviceprice.LoadServicePrice;
+import ken.vivid.domain.dto.FabricType;
+import ken.vivid.domain.dto.SizeType;
 import ken.vivid.domain.dto.ArticleStatus;
 import ken.vivid.domain.dto.ClothingType;
 import ken.vivid.domain.dto.MovementType;
 import ken.vivid.domain.dto.ServiceType;
 import ken.vivid.domain.entities.article.Article;
+import ken.vivid.domain.entities.article.ServicePrice;
 import ken.vivid.domain.entities.order.Order;
 import ken.vivid.domain.entities.payment.PaymentStatus;
+import ken.vivid.domain.event.AllArticlesSameStatus;
 import ken.vivid.support.ArticleTestBuilder;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Supplier;
 
 import static ken.vivid.support.ArticleTestBuilder.anArticle;
 import static ken.vivid.support.ArticleTestBuilder.applied;
@@ -45,6 +55,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.lenient;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("ArticleService (application)")
@@ -60,9 +71,32 @@ class ArticleServiceTest {
     private LoadOrder loadOrder;
     @Mock
     private LoadServicePrice loadServicePrice;
+    @Mock
+    private OrderSynchronizer orderSynchronizer;
+    @Mock
+    private TransactionRunner transactionRunner;
+    @Mock
+    private PublishDomainEvent publishDomainEvent;
+    @Mock
+    private Clock clock;
 
     @InjectMocks
     private ArticleService articleService;
+
+    private static final Instant TEST_NOW = Instant.parse("2026-01-01T00:00:00Z");
+
+    @BeforeEach
+    void configureTransactionAndClock() {
+        lenient().when(loadOrder.loadOrderById(any())).thenAnswer(invocation ->
+                Optional.of(anOrder(MovementType.OrderStatus.RECEIVED)));
+        lenient().when(clock.instant()).thenReturn(TEST_NOW);
+        lenient().doAnswer(invocation -> ((Supplier<?>) invocation.getArgument(0)).get())
+                .when(transactionRunner).inTransaction(Mockito.any(Supplier.class));
+        lenient().doAnswer(invocation -> {
+            ((Runnable) invocation.getArgument(0)).run();
+            return null;
+        }).when(transactionRunner).inTransaction(Mockito.any(Runnable.class));
+    }
 
     @Nested
     @DisplayName("Create")
@@ -72,10 +106,10 @@ class ArticleServiceTest {
         @DisplayName("creates a PENDING article priced from the active price list")
         void createShouldPriceServicesAndSaveArticle() {
             given(loadOrder.loadOrderById(10L)).willReturn(Optional.of(anOrder(MovementType.OrderStatus.RECEIVED)));
-            given(loadServicePrice.loadActivePrice(ClothingType.SHIRT, ServiceType.WASH))
-                    .willReturn(Optional.of(new BigDecimal("500")));
-            given(loadServicePrice.loadActivePrice(ClothingType.SHIRT, ServiceType.IRON))
-                    .willReturn(Optional.of(new BigDecimal("300")));
+            given(loadServicePrice.loadActiveByClothingTypeAndService(ClothingType.SHIRT, ServiceType.WASH))
+                    .willReturn(Optional.of(aPrice(ServiceType.WASH, "500")));
+            given(loadServicePrice.loadActiveByClothingTypeAndService(ClothingType.SHIRT, ServiceType.IRON))
+                    .willReturn(Optional.of(aPrice(ServiceType.IRON, "300")));
             given(saveArticle.save(any(Article.class))).willAnswer(invocation -> invocation.getArgument(0));
 
             Article created = articleService.create(new CreateArticleCommand(10L, ClothingType.SHIRT,
@@ -87,6 +121,8 @@ class ArticleServiceTest {
             assertThat(created.getServices()).containsExactly(
                     applied(ServiceType.WASH, "500"), applied(ServiceType.IRON, "300"));
             assertThat(created.getTotalPrice()).isEqualByComparingTo("800");
+            assertThat(created.getColor()).isEqualTo("#Blue");
+            verify(orderSynchronizer).synchronize(10L);
         }
 
         @Test
@@ -141,7 +177,19 @@ class ArticleServiceTest {
 
             assertThatThrownBy(() -> articleService.create(new CreateArticleCommand(10L, ClothingType.SHIRT,
                     null, null, null, null, List.of(ServiceType.WASH))))
-                    .isInstanceOf(InvalidRequestException.class);
+                    .isInstanceOf(InvalidStateTransitionException.class);
+
+            verifyNoInteractions(saveArticle);
+        }
+
+        @Test
+        @DisplayName("refuses articles on a CANCELLED order")
+        void createShouldRejectCancelledOrder() {
+            given(loadOrder.loadOrderById(10L)).willReturn(Optional.of(anOrder(MovementType.OrderStatus.CANCELLED)));
+
+            assertThatThrownBy(() -> articleService.create(new CreateArticleCommand(10L, ClothingType.SHIRT,
+                    "M", "COTTON", null, null, List.of(ServiceType.WASH))))
+                    .isInstanceOf(InvalidStateTransitionException.class);
 
             verifyNoInteractions(saveArticle);
         }
@@ -150,7 +198,8 @@ class ArticleServiceTest {
         @DisplayName("fails when a requested service has no active price")
         void createShouldFailWithoutActivePrice() {
             given(loadOrder.loadOrderById(10L)).willReturn(Optional.of(anOrder(MovementType.OrderStatus.RECEIVED)));
-            given(loadServicePrice.loadActivePrice(ClothingType.SHIRT, ServiceType.WASH)).willReturn(Optional.empty());
+            given(loadServicePrice.loadActiveByClothingTypeAndService(ClothingType.SHIRT, ServiceType.WASH))
+                    .willReturn(Optional.empty());
 
             assertThatThrownBy(() -> articleService.create(new CreateArticleCommand(10L, ClothingType.SHIRT,
                     null, null, null, null, List.of(ServiceType.WASH))))
@@ -160,16 +209,16 @@ class ArticleServiceTest {
         }
 
         @Test
-        @DisplayName("reports too-long attributes as invalid requests")
-        void createShouldRejectTooLongSize() {
+        @DisplayName("reports too-long color as an invalid request")
+        void createShouldRejectTooLongColor() {
             given(loadOrder.loadOrderById(10L)).willReturn(Optional.of(anOrder(MovementType.OrderStatus.RECEIVED)));
-            given(loadServicePrice.loadActivePrice(ClothingType.SHIRT, ServiceType.WASH))
-                    .willReturn(Optional.of(new BigDecimal("500")));
+            given(loadServicePrice.loadActiveByClothingTypeAndService(ClothingType.SHIRT, ServiceType.WASH))
+                    .willReturn(Optional.of(aPrice(ServiceType.WASH, "500")));
 
             assertThatThrownBy(() -> articleService.create(new CreateArticleCommand(10L, ClothingType.SHIRT,
-                    "X".repeat(Article.SIZE_MAX_LENGTH + 1), null, null, null, List.of(ServiceType.WASH))))
+                    "M", "COTTON", "X".repeat(Article.COLOR_MAX_LENGTH + 1), null, List.of(ServiceType.WASH))))
                     .isInstanceOf(InvalidRequestException.class)
-                    .hasMessageContaining("Size");
+                    .hasMessageContaining("Color");
 
             verifyNoInteractions(saveArticle);
         }
@@ -254,10 +303,56 @@ class ArticleServiceTest {
 
             Article updated = articleService.update(new UpdateArticleCommand(1L, "L", "SILK", "Red", "Stain"));
 
-            assertThat(updated.getSize()).isEqualTo("L");
-            assertThat(updated.getFabric()).isEqualTo("SILK");
-            assertThat(updated.getColor()).isEqualTo("Red");
+            assertThat(updated.getSize()).isEqualTo(SizeType.L);
+            assertThat(updated.getFabric()).isEqualTo(FabricType.SILK);
+            assertThat(updated.getColor()).isEqualTo("#Red");
             assertThat(updated.getDistinction()).isEqualTo("Stain");
+        }
+
+        @Test
+        @DisplayName("replaces services after work started while the order remains editable")
+        void updateShouldReplaceServicesOnAnUnlockedOrder() {
+            Article article = anArticle().withId(1L).withStatus(ArticleStatus.WASHING).build();
+            given(loadArticle.loadById(1L)).willReturn(Optional.of(article));
+            given(loadServicePrice.loadActiveByClothingTypeAndService(ClothingType.SHIRT, ServiceType.IRON))
+                    .willReturn(Optional.of(aPrice(ServiceType.IRON, "300")));
+            given(saveArticle.save(article)).willReturn(article);
+
+            Article updated = articleService.update(new UpdateArticleCommand(1L, null, null, null, null,
+                    ArticleStatus.WASHING, List.of(ServiceType.IRON), false));
+
+            assertThat(updated.getServices()).containsExactly(applied(ServiceType.IRON, "300"));
+            verify(orderSynchronizer).synchronize(10L);
+        }
+
+        @Test
+        @DisplayName("publishes a uniform non-terminal article status")
+        void updateShouldPublishUniformStatus() {
+            Article article = anArticle().withId(1L).build();
+            Article sibling = anArticle().withId(2L).withStatus(ArticleStatus.WASHING).build();
+            given(loadArticle.loadById(1L)).willReturn(Optional.of(article));
+            given(loadArticle.loadByOrderId(10L)).willReturn(List.of(article, sibling));
+            given(saveArticle.save(article)).willReturn(article);
+
+            articleService.update(new UpdateArticleCommand(1L, null, null, null, null,
+                    ArticleStatus.WASHING, null, false));
+
+            verify(publishDomainEvent).publish(new AllArticlesSameStatus(10L, ArticleStatus.WASHING));
+        }
+
+        @Test
+        @DisplayName("does not publish the uniform-status event when all articles are completed")
+        void updateShouldNotPublishCompletionAsUniformStatus() {
+            Article article = anArticle().withId(1L).build();
+            Article sibling = anArticle().withId(2L).withStatus(ArticleStatus.COMPLETED).build();
+            given(loadArticle.loadById(1L)).willReturn(Optional.of(article));
+            given(loadArticle.loadByOrderId(10L)).willReturn(List.of(article, sibling));
+            given(saveArticle.save(article)).willReturn(article);
+
+            articleService.update(new UpdateArticleCommand(1L, null, null, null, null,
+                    ArticleStatus.COMPLETED, null, false));
+
+            Mockito.verifyNoInteractions(publishDomainEvent);
         }
 
         @Test
@@ -278,10 +373,38 @@ class ArticleServiceTest {
             given(loadArticle.loadById(1L)).willReturn(Optional.of(anArticle().withId(1L).build()));
 
             assertThatThrownBy(() -> articleService.update(new UpdateArticleCommand(1L, null,
-                    "X".repeat(Article.FABRIC_MAX_LENGTH + 1), null, null)))
+                    null, null, "X".repeat(Article.DISTINCTION_MAX_LENGTH + 1))))
                     .isInstanceOf(InvalidRequestException.class);
 
             verifyNoInteractions(saveArticle);
+        }
+
+        @Test
+        @DisplayName("rejects updates when the related order is paid")
+        void updateShouldRejectDeliveredOrder() {
+            given(loadArticle.loadById(1L)).willReturn(Optional.of(anArticle().withId(1L).build()));
+            given(loadOrder.loadOrderById(10L)).willReturn(Optional.of(
+                    anOrder(MovementType.OrderStatus.DELIVERED, PaymentStatus.COMPLETED)));
+
+            assertThatThrownBy(() -> articleService.update(new UpdateArticleCommand(1L, null, null,
+                    null, null, ArticleStatus.PENDING, null, false)))
+                    .isInstanceOf(InvalidStateTransitionException.class)
+                    .hasMessageContaining("locked");
+
+            verifyNoInteractions(saveArticle);
+        }
+
+        @Test
+        @DisplayName("allows a manager to move an article back to a previous status")
+        void managerCanSetAnyStatus() {
+            Article article = anArticle().withId(1L).withStatus(ArticleStatus.IRONING).build();
+            given(loadArticle.loadById(1L)).willReturn(Optional.of(article));
+            given(saveArticle.save(article)).willReturn(article);
+
+            Article updated = articleService.update(new UpdateArticleCommand(1L, null, null, null, null,
+                    ArticleStatus.WASHING, null, true));
+
+            assertThat(updated.getStatus()).isEqualTo(ArticleStatus.WASHING);
         }
     }
 
@@ -323,8 +446,10 @@ class ArticleServiceTest {
         void addServiceShouldPriceAndSave() {
             Article article = anArticle().withId(1L).build();
             given(loadArticle.loadById(1L)).willReturn(Optional.of(article));
-            given(loadServicePrice.loadActivePrice(ClothingType.SHIRT, ServiceType.IRON))
-                    .willReturn(Optional.of(new BigDecimal("300")));
+            given(loadServicePrice.loadActiveByClothingTypeAndService(ClothingType.SHIRT, ServiceType.WASH))
+                    .willReturn(Optional.of(aPrice(ServiceType.WASH, "500")));
+            given(loadServicePrice.loadActiveByClothingTypeAndService(ClothingType.SHIRT, ServiceType.IRON))
+                    .willReturn(Optional.of(aPrice(ServiceType.IRON, "300")));
             given(saveArticle.save(article)).willReturn(article);
 
             Article result = articleService.addService(1L, ServiceType.IRON);
@@ -359,7 +484,10 @@ class ArticleServiceTest {
         @DisplayName("fails when the service has no active price")
         void addServiceShouldFailWithoutActivePrice() {
             given(loadArticle.loadById(1L)).willReturn(Optional.of(anArticle().withId(1L).build()));
-            given(loadServicePrice.loadActivePrice(ClothingType.SHIRT, ServiceType.IRON)).willReturn(Optional.empty());
+            given(loadServicePrice.loadActiveByClothingTypeAndService(ClothingType.SHIRT, ServiceType.WASH))
+                    .willReturn(Optional.of(aPrice(ServiceType.WASH, "500")));
+            given(loadServicePrice.loadActiveByClothingTypeAndService(ClothingType.SHIRT, ServiceType.IRON))
+                    .willReturn(Optional.empty());
 
             assertThatThrownBy(() -> articleService.addService(1L, ServiceType.IRON))
                     .isInstanceOf(ResourceNotFoundException.class);
@@ -380,6 +508,8 @@ class ArticleServiceTest {
                             applied(ServiceType.WASH, "500"), applied(ServiceType.IRON, "300"))))
                     .build();
             given(loadArticle.loadById(1L)).willReturn(Optional.of(article));
+            given(loadServicePrice.loadActiveByClothingTypeAndService(ClothingType.SHIRT, ServiceType.WASH))
+                    .willReturn(Optional.of(aPrice(ServiceType.WASH, "500")));
             given(saveArticle.save(article)).willReturn(article);
 
             Article result = articleService.deleteService(1L, ServiceType.IRON);
@@ -429,10 +559,12 @@ class ArticleServiceTest {
         @DisplayName("deletes an existing article")
         void deleteShouldDeleteExistingArticle() {
             given(loadArticle.loadById(1L)).willReturn(Optional.of(anArticle().withId(1L).build()));
+            given(loadOrder.loadOrderById(10L)).willReturn(Optional.of(anOrder(MovementType.OrderStatus.RECEIVED)));
 
             articleService.delete(1L);
 
             verify(deleteArticle).delete(1L);
+            verify(orderSynchronizer).synchronize(10L);
         }
 
         @Test
@@ -448,8 +580,16 @@ class ArticleServiceTest {
     }
 
     private Order anOrder(MovementType.OrderStatus status) {
+        return anOrder(status, PaymentStatus.PENDING);
+    }
+
+    private Order anOrder(MovementType.OrderStatus status, PaymentStatus paymentStatus) {
         Instant now = Instant.now();
-        return Order.create(10L, 7L, LocalDate.now(), null, null, status, PaymentStatus.PENDING,
+        return Order.create(10L, 7L, LocalDate.now(), null, null, status, paymentStatus,
                 null, new BigDecimal("100.00"), BigDecimal.ZERO, now, now);
+    }
+
+    private ServicePrice aPrice(ServiceType service, String price) {
+        return ServicePrice.create(ClothingType.SHIRT, service, new BigDecimal(price), true, TEST_NOW);
     }
 }

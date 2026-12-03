@@ -9,6 +9,9 @@ import ken.vivid.application.port.input.order.createOrder.CreateOrderCommand;
 import ken.vivid.application.port.input.order.createOrder.CreateOrderUseCase;
 import ken.vivid.application.port.input.order.updateOrder.UpdateOrderCommand;
 import ken.vivid.application.port.input.order.updateOrder.UpdateOrderUseCase;
+import ken.vivid.application.port.input.order.ticket.GenerateOrderTicketUseCase;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -26,6 +29,7 @@ public class OrderController {
     private final GetOrderUseCase getOrderUseCase;
     private final UpdateOrderUseCase updateOrderUseCase;
     private final DeleteOrderUseCase deleteOrderUseCase;
+    private final GenerateOrderTicketUseCase generateOrderTicketUseCase;
 
     @PostMapping
     public ResponseEntity<ApiResponse<OrderDto>> create(@Valid @RequestBody CreateOrderRequest request) {
@@ -56,9 +60,17 @@ public class OrderController {
     public ResponseEntity<ApiResponse<OrderDto>> update(@PathVariable Long id,
                                                          @Valid @RequestBody UpdateOrderRequest request) {
         OrderDto order = OrderDto.from(updateOrderUseCase.update(new UpdateOrderCommand(
-                id, request.getExpectedDeliveryDate(), request.getStatus(), request.getPaymentStatus(),
-                request.getNotes(), request.getTotalAmount(), request.getDiscountAmount())));
+                id, request.getExpectedDeliveryDate(), request.getStatus(),
+                request.getNotes(), request.getDiscountAmount())));
         return ResponseEntity.ok(ApiResponse.success("Order updated", order));
+    }
+
+    @GetMapping(value = "/{id}/ticket", produces = MediaType.APPLICATION_PDF_VALUE)
+    public ResponseEntity<byte[]> ticket(@PathVariable Long id) {
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=order-" + id + "-ticket.pdf")
+                .contentType(MediaType.APPLICATION_PDF)
+                .body(generateOrderTicketUseCase.generate(id));
     }
 
     @DeleteMapping("/{id}")

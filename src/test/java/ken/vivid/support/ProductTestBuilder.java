@@ -64,7 +64,7 @@ public final class ProductTestBuilder {
     }
 
     public Product build() {
-        return Product.createProduct(id, name, thresholdValue, measurementUnit, createdAt, updatedAt);
+        return Product.restoreProduct(id, name, thresholdValue, measurementUnit, createdAt, updatedAt);
     }
 
 }

@@ -3,10 +3,11 @@ package ken.vivid.adapter.output.persistence.jpaEntities.article;
 import jakarta.persistence.*;
 import ken.vivid.domain.dto.ArticleStatus;
 import ken.vivid.domain.dto.ClothingType;
+import ken.vivid.domain.dto.FabricType;
+import ken.vivid.domain.dto.SizeType;
 import lombok.*;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.time.Instant;
 
 @Entity
 @Table(name = "articles")
@@ -28,11 +29,13 @@ public class ArticleJpaEntity {
     @Column(name = "clothing_type", nullable = false)
     private ClothingType clothingType;
 
-    @Column(length = 20)
-    private String size;
+    @Column(length = 20, nullable = false)
+    @Enumerated(EnumType.STRING)
+    private SizeType size;
 
-    @Column(length = 50)
-    private String fabric;
+    @Column(length = 50, nullable = false)
+    @Enumerated(EnumType.STRING)
+    private FabricType fabric;
 
     @Column(length = 50)
     private String color;
@@ -44,8 +47,9 @@ public class ArticleJpaEntity {
     @Column(nullable = false)
     private ArticleStatus status;
 
-    @ElementCollection(fetch = FetchType.EAGER)
-    @CollectionTable(name = "article_services", joinColumns = @JoinColumn(name = "article_id"))
-    @OrderColumn(name = "position")
-    private List<ArticleServiceJpaEmbeddable> services = new ArrayList<>();
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private Instant createdAt;
+
+    @Column(name = "updated_at", nullable = false)
+    private Instant updatedAt;
 }

@@ -1,10 +1,11 @@
-package ken.vivid.domain.entities.service;
+package ken.vivid.domain.entities.article;
 
 import ken.vivid.domain.dto.ClothingType;
 import ken.vivid.domain.dto.ServiceType;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Instant;
 
 /**
  * An entry of the price list: the price of one {@link ServiceType} for one
@@ -29,24 +30,40 @@ public class ServicePrice {
     private final ServiceType service;
     private BigDecimal price;
     private boolean active;
+    private final Instant createdAt;
 
-    private ServicePrice(Long id, ClothingType clothingType, ServiceType service, BigDecimal price, boolean active) {
+    private ServicePrice(Long id, ClothingType clothingType, ServiceType service, BigDecimal price,
+                         boolean active, Instant createdAt) {
         this.id = id;
         this.clothingType = clothingType;
         this.service = service;
         this.price = price;
         this.active = active;
+        this.createdAt = createdAt;
     }
 
-    public static ServicePrice create(Long id, ClothingType clothingType, ServiceType service,
-                                      BigDecimal price, boolean active) {
+    public static ServicePrice create(ClothingType clothingType, ServiceType service,
+                                      BigDecimal price, Boolean active, Instant now) {
         if (clothingType == null) {
             throw new IllegalArgumentException("Clothing type cannot be null");
         }
         if (service == null) {
             throw new IllegalArgumentException("Service cannot be null");
         }
-        return new ServicePrice(id, clothingType, service, validatedPrice(price), active);
+        if (now == null) {
+            throw new IllegalArgumentException("Creation time cannot be null");
+        }
+        return new ServicePrice(null, clothingType, service, validatedPrice(price), active == null || active, now);
+    }
+
+    public static ServicePrice restore(Long id, ClothingType clothingType, ServiceType service,
+                                       BigDecimal price, boolean active, Instant createdAt) {
+        if (id == null || createdAt == null) {
+            throw new IllegalArgumentException("Identifier and creation time cannot be null");
+        }
+        if (clothingType == null) throw new IllegalArgumentException("Clothing type cannot be null");
+        if (service == null) throw new IllegalArgumentException("Service cannot be null");
+        return new ServicePrice(id, clothingType, service, validatedPrice(price), active, createdAt);
     }
 
     public Long getId() { return id; }
@@ -54,6 +71,7 @@ public class ServicePrice {
     public ServiceType getService() { return service; }
     public BigDecimal getPrice() { return price; }
     public boolean isActive() { return active; }
+    public Instant getCreatedAt() { return createdAt; }
 
     public void changePrice(BigDecimal newPrice) {
         this.price = validatedPrice(newPrice);

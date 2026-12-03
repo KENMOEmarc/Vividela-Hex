@@ -8,11 +8,10 @@ import ken.vivid.application.port.output.serviceprice.LoadServicePriceCatalog;
 import ken.vivid.application.port.output.serviceprice.SaveServicePrice;
 import ken.vivid.domain.dto.ClothingType;
 import ken.vivid.domain.dto.ServiceType;
-import ken.vivid.domain.entities.service.ServicePrice;
+import ken.vivid.domain.entities.article.ServicePrice;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
-import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 
@@ -24,9 +23,9 @@ public class ServicePricePersistenceAdapter implements LoadServicePrice,
     private final ServicePriceJpaRepository jpaRepository;
 
     @Override
-    public Optional<BigDecimal> loadActivePrice(ClothingType clothingType, ServiceType service) {
+    public Optional<ServicePrice> loadActiveByClothingTypeAndService(ClothingType clothingType, ServiceType service) {
         return jpaRepository.findByClothingTypeAndServiceAndActiveTrue(clothingType, service)
-                .map(ServicePriceJpaEntity::getPrice);
+                .map(this::toDomain);
     }
 
     @Override
@@ -41,25 +40,22 @@ public class ServicePricePersistenceAdapter implements LoadServicePrice,
 
     @Override
     public List<ServicePrice> loadAllActive() {
-        return jpaRepository.findAll().stream()
-                .filter(ServicePriceJpaEntity::isActive)
-                .map(this::toDomain)
-                .toList();
+        return jpaRepository.findByActiveTrue().stream().map(this::toDomain).toList();
     }
 
     @Override
     public List<ServicePrice> loadByClothingType(ClothingType clothingType) {
-        return jpaRepository.findAll().stream()
-                .filter(entity -> entity.getClothingType() == clothingType)
-                .map(this::toDomain)
-                .toList();
+        return jpaRepository.findByClothingType(clothingType).stream().map(this::toDomain).toList();
     }
 
     @Override
     public boolean existsByClothingTypeAndService(ClothingType clothingType, ServiceType service) {
-        return jpaRepository.findByClothingTypeAndServiceAndActiveTrue(clothingType, service).isPresent()
-                || jpaRepository.findAll().stream()
-                    .anyMatch(entity -> entity.getClothingType() == clothingType && entity.getService() == service);
+        return jpaRepository.existsByClothingTypeAndService(clothingType, service);
+    }
+
+    @Override
+    public Optional<ServicePrice> loadByClothingTypeAndService(ClothingType clothingType, ServiceType service) {
+        return jpaRepository.findByClothingTypeAndService(clothingType, service).map(this::toDomain);
     }
 
     @Override
@@ -74,12 +70,13 @@ public class ServicePricePersistenceAdapter implements LoadServicePrice,
     }
 
     private ServicePrice toDomain(ServicePriceJpaEntity entity) {
-        return ServicePrice.create(
+        return ServicePrice.restore(
                 entity.getId(),
                 entity.getClothingType(),
                 entity.getService(),
                 entity.getPrice(),
-                entity.isActive());
+                entity.isActive(),
+                entity.getCreatedAt());
     }
 
     private ServicePriceJpaEntity toEntity(ServicePrice servicePrice) {
@@ -89,6 +86,7 @@ public class ServicePricePersistenceAdapter implements LoadServicePrice,
                 .service(servicePrice.getService())
                 .price(servicePrice.getPrice())
                 .active(servicePrice.isActive())
+                .createdAt(servicePrice.getCreatedAt())
                 .build();
     }
 }

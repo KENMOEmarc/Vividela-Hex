@@ -10,6 +10,7 @@ import ken.vivid.application.port.output.TransactionRunner;
 import ken.vivid.support.DirectTransactionRunner;
 import ken.vivid.application.port.output.product.LoadProduct;
 import ken.vivid.application.port.output.product.SaveProductRegistration;
+import ken.vivid.application.port.output.product.stock.DebitStock;
 import ken.vivid.application.port.output.product.stock.LoadStock;
 import ken.vivid.application.port.output.product.stock.SaveStock;
 import ken.vivid.application.port.output.product.stock.movement.SaveStockMovement;
@@ -25,6 +26,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
@@ -44,6 +46,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
@@ -65,6 +69,8 @@ class StockServiceTest {
     private SaveProductRegistration saveProductRegistration;
     @Mock
     private SaveStockMovement saveStockMovement;
+    @Mock
+    private DebitStock debitStock;
     @Mock
     private StockAllocationPolicy stockAllocationPolicy;
 
@@ -149,7 +155,7 @@ class StockServiceTest {
                     new ConsumeStockCommand(1L, 99L, null, "note")))
                     .isInstanceOf(InvalidRequestException.class);
 
-            verifyNoInteractions(loadProduct, loadStock, stockAllocationPolicy, saveStock, saveStockMovement);
+            verifyNoInteractions(loadProduct, loadStock, stockAllocationPolicy, debitStock, saveStockMovement);
         }
 
         @Test
@@ -161,54 +167,63 @@ class StockServiceTest {
                     new ConsumeStockCommand(1L, 99L, BigDecimal.TEN, "note")))
                     .isInstanceOf(ResourceNotFoundException.class);
 
-            verifyNoInteractions(stockAllocationPolicy, saveStock, saveStockMovement);
+            verifyNoInteractions(stockAllocationPolicy, debitStock, saveStockMovement);
         }
 
         @Test
-        @DisplayName("throws insufficient stock when the total is below the request")
-        void consumeShouldThrowInsufficientStockWhenTotalIsBelowRequest() {
+        @DisplayName("debits each allocated batch atomically and traces a consumption movement")
+        void consumeShouldDebitEachAllocatedLotAndTraceAMovement() {
+            Stock batch = aBatch().withId(7L).withProductId(1L).withQuantity("10").build();
             given(loadProduct.loadById(1L)).willReturn(Optional.of(aProduct().withId(1L).build()));
-            given(loadStock.totalQuantityByProduct(1L)).willReturn(BigDecimal.ONE);
+            given(loadStock.loadAvailableByProductOrderedByExpiration(1L)).willReturn(List.of(batch));
+            given(stockAllocationPolicy.allocate(List.of(batch), new BigDecimal("4")))
+                    .willReturn(List.of(new StockAllocationPolicy.Allocation(batch, new BigDecimal("4"))));
+            given(debitStock.debit(7L, new BigDecimal("4"), clock.instant())).willReturn(true);
+
+            stockService.consume(new ConsumeStockCommand(1L, 99L, new BigDecimal("4"), "Pressing workshop"));
+
+            verify(debitStock).debit(7L, new BigDecimal("4"), clock.instant());
+            verify(saveStockMovement).save(movementCaptor.capture());
+            assertThat(movementCaptor.getValue().getMovementType()).isEqualTo(MovementType.CONSUMPTION);
+            assertThat(movementCaptor.getValue().getQuantity()).isEqualByComparingTo("4");
+            assertThat(movementCaptor.getValue().getNotes()).contains("Pressing workshop");
+        }
+
+        @Test
+        @DisplayName("fails and traces nothing when a batch cannot be debited (concurrent consumption)")
+        void consumeShouldFailWithoutMovementWhenDebitIsRefused() {
+            Stock batch = aBatch().withId(7L).withProductId(1L).withQuantity("10").build();
+            given(loadProduct.loadById(1L)).willReturn(Optional.of(aProduct().withId(1L).build()));
+            given(loadStock.loadAvailableByProductOrderedByExpiration(1L)).willReturn(List.of(batch));
+            given(stockAllocationPolicy.allocate(List.of(batch), BigDecimal.TEN))
+                    .willReturn(List.of(new StockAllocationPolicy.Allocation(batch, BigDecimal.TEN)));
+            given(debitStock.debit(7L, BigDecimal.TEN, clock.instant())).willReturn(false);
 
             assertThatThrownBy(() -> stockService.consume(
                     new ConsumeStockCommand(1L, 99L, BigDecimal.TEN, "note")))
                     .isInstanceOf(InsufficientStockException.class);
 
-            // the business rule short-circuits before any write
-            verifyNoInteractions(stockAllocationPolicy, saveStock, saveStockMovement);
+            verify(saveStockMovement, never()).save(any(StockMovement.class));
         }
 
         @Test
-        @DisplayName("treats missing stock as a zero quantity")
-        void consumeShouldThrowInsufficientStockWhenNoStockAtAll() {
+        @DisplayName("debits batches in ascending id order to avoid lock-order deadlocks")
+        void consumeShouldDebitBatchesInAscendingIdOrder() {
+            Stock first = aBatch().withId(9L).withProductId(1L).withQuantity("5").build();
+            Stock second = aBatch().withId(3L).withProductId(1L).withQuantity("5").build();
             given(loadProduct.loadById(1L)).willReturn(Optional.of(aProduct().withId(1L).build()));
-            given(loadStock.totalQuantityByProduct(1L)).willReturn(null);
+            given(loadStock.loadAvailableByProductOrderedByExpiration(1L)).willReturn(List.of(first, second));
+            given(stockAllocationPolicy.allocate(List.of(first, second), new BigDecimal("8")))
+                    .willReturn(List.of(
+                            new StockAllocationPolicy.Allocation(first, new BigDecimal("5")),
+                            new StockAllocationPolicy.Allocation(second, new BigDecimal("3"))));
+            given(debitStock.debit(any(), any(), any())).willReturn(true);
 
-            assertThatThrownBy(() -> stockService.consume(
-                    new ConsumeStockCommand(1L, 99L, BigDecimal.ONE, "note")))
-                    .isInstanceOf(InsufficientStockException.class);
+            stockService.consume(new ConsumeStockCommand(1L, 99L, new BigDecimal("8"), "note"));
 
-            verifyNoInteractions(stockAllocationPolicy, saveStock, saveStockMovement);
-        }
-
-        @Test
-        @DisplayName("debits each allocated batch and traces a consumption movement")
-        void consumeShouldDebitEachAllocatedLotAndTraceAMovement() {
-            Stock batch = aBatch().withId(7L).withProductId(1L).withQuantity("10").build();
-            given(loadProduct.loadById(1L)).willReturn(Optional.of(aProduct().withId(1L).build()));
-            given(loadStock.totalQuantityByProduct(1L)).willReturn(new BigDecimal("10"));
-            given(loadStock.loadAvailableByProductOrderedByExpiration(1L)).willReturn(List.of(batch));
-            given(stockAllocationPolicy.allocate(List.of(batch), new BigDecimal("4")))
-                    .willReturn(List.of(new StockAllocationPolicy.Allocation(batch, new BigDecimal("4"))));
-
-            stockService.consume(new ConsumeStockCommand(1L, 99L, new BigDecimal("4"), "Pressing workshop"));
-
-            assertThat(batch.getQuantity()).isEqualByComparingTo("6");
-            verify(saveStock).save(batch);
-            verify(saveStockMovement).save(movementCaptor.capture());
-            assertThat(movementCaptor.getValue().getMovementType()).isEqualTo(MovementType.CONSUMPTION);
-            assertThat(movementCaptor.getValue().getQuantity()).isEqualByComparingTo("4");
-            assertThat(movementCaptor.getValue().getNotes()).contains("Pressing workshop");
+            InOrder order = inOrder(debitStock);
+            order.verify(debitStock).debit(3L, new BigDecimal("3"), clock.instant());
+            order.verify(debitStock).debit(9L, new BigDecimal("5"), clock.instant());
         }
     }
 
@@ -265,8 +280,52 @@ class StockServiceTest {
             verify(saveStock).save(batch);
             verify(saveStockMovement).save(movementCaptor.capture());
             assertThat(movementCaptor.getValue().getMovementType()).isEqualTo(MovementType.ADJUSTMENT);
-            // the gap is traced as an absolute value
+            // the signed gap is traced: 4 - 10 = -6
+            assertThat(movementCaptor.getValue().getQuantity()).isEqualByComparingTo("-6");
+        }
+
+        @Test
+        @DisplayName("traces a positive delta when the level increases")
+        void adjustShouldTracePositiveDeltaWhenLevelIncreases() {
+            Stock batch = aBatch().withId(7L).withQuantity("4").build();
+            given(loadStock.loadById(7L)).willReturn(Optional.of(batch));
+
+            stockService.adjust(new AdjustStockCommand(7L, 99L, new BigDecimal("10"), "Found stock"));
+
+            verify(saveStockMovement).save(movementCaptor.capture());
             assertThat(movementCaptor.getValue().getQuantity()).isEqualByComparingTo("6");
+        }
+    }
+
+    @Nested
+    @DisplayName("totalQuantityByProduct")
+    class TotalQuantity {
+
+        @Test
+        @DisplayName("returns the sum of all batches of the product")
+        void totalShouldReturnSumOfBatches() {
+            given(loadProduct.loadById(1L)).willReturn(Optional.of(aProduct().withId(1L).build()));
+            given(loadStock.totalQuantityByProduct(1L)).willReturn(new BigDecimal("25.5"));
+
+            assertThat(stockService.totalQuantityByProduct(1L)).isEqualByComparingTo("25.5");
+        }
+
+        @Test
+        @DisplayName("returns zero when the product has no stock")
+        void totalShouldReturnZeroWhenNoStock() {
+            given(loadProduct.loadById(1L)).willReturn(Optional.of(aProduct().withId(1L).build()));
+            given(loadStock.totalQuantityByProduct(1L)).willReturn(null);
+
+            assertThat(stockService.totalQuantityByProduct(1L)).isEqualByComparingTo("0");
+        }
+
+        @Test
+        @DisplayName("fails when the product does not exist")
+        void totalShouldFailWhenProductNotFound() {
+            given(loadProduct.loadById(404L)).willReturn(Optional.empty());
+
+            assertThatThrownBy(() -> stockService.totalQuantityByProduct(404L))
+                    .isInstanceOf(ResourceNotFoundException.class);
         }
     }
 }

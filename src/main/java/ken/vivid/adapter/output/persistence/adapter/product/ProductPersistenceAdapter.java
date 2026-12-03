@@ -6,8 +6,10 @@ import ken.vivid.application.port.output.product.DeleteProduct;
 import ken.vivid.application.port.output.product.LoadProduct;
 import ken.vivid.application.port.output.product.SaveProduct;
 import ken.vivid.domain.entities.product.Product;
+import ken.vivid.domain.exception.product.ProductInUseException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -55,11 +57,15 @@ public class ProductPersistenceAdapter implements LoadProduct, SaveProduct, Dele
     @Override
     public void delete(Long id) {
         log.info("Deleting product with id={}", id);
-        jpaRepository.deleteById(id);
+        try {
+            jpaRepository.deleteById(id);
+        } catch (DataIntegrityViolationException ex) {
+            throw new ProductInUseException("Product " + id + " is used by stock batches or registrations and cannot be deleted");
+        }
     }
 
     private Product toDomain(ProductJpaEntity entity) {
-        return Product.createProduct(
+        return Product.restoreProduct(
                 entity.getId(),
                 entity.getName(),
                 entity.getThresholdValue(),
