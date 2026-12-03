@@ -29,6 +29,7 @@ import ken.vivid.application.service.product.StockAllocationPolicy;
 import ken.vivid.application.service.product.StockService;
 import ken.vivid.application.service.auth.UserService;
 import ken.vivid.application.service.order.OrderService;
+import ken.vivid.application.service.order.OrderTicketService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -99,6 +100,12 @@ public class AppConfig {
                                          LoadOrder loadOrder, SaveOrder saveOrder, Clock clock,
                                          TransactionRunner transactionRunner) {
         return new PaymentService(loadPayment, savePayment, loadOrder, saveOrder, clock, transactionRunner);
+    }
+
+    @Bean
+    public OrderTicketService orderTicketService(LoadOrder loadOrder, LoadArticle loadArticle,
+                                                 LoadPayment loadPayment, RenderOrderTicket renderOrderTicket) {
+        return new OrderTicketService(loadOrder, loadArticle, loadPayment, renderOrderTicket);
     }
 
     @Bean

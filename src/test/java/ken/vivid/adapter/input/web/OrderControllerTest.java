@@ -4,6 +4,7 @@ import ken.vivid.application.port.input.order.DeleteOrderUseCase;
 import ken.vivid.application.port.input.order.GetOrderUseCase;
 import ken.vivid.application.port.input.order.createOrder.CreateOrderUseCase;
 import ken.vivid.application.port.input.order.updateOrder.UpdateOrderCommand;
+import ken.vivid.application.port.input.order.ticket.GenerateOrderTicketUseCase;
 import ken.vivid.application.port.input.order.updateOrder.UpdateOrderUseCase;
 import ken.vivid.domain.exception.InvalidRequestException;
 import org.junit.jupiter.api.Test;
@@ -26,7 +27,10 @@ import java.util.List;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verify;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(controllers = OrderController.class,
@@ -47,6 +51,8 @@ class OrderControllerTest {
     private UpdateOrderUseCase updateOrderUseCase;
     @MockBean
     private DeleteOrderUseCase deleteOrderUseCase;
+    @MockBean
+    private GenerateOrderTicketUseCase generateOrderTicketUseCase;
 
     @Test
     @WithMockUser(roles = "EMPLOYEE")
@@ -63,6 +69,18 @@ class OrderControllerTest {
         verify(updateOrderUseCase).update(org.mockito.ArgumentMatchers.argThat(
                 command -> command.orderId() == 3L && command.status().name().equals("READY")
                         && command.discountAmount().intValue() == 5));
+    }
+
+    @Test
+    @WithMockUser(roles = "EMPLOYEE")
+    void servesOrderTicketAsPdf() throws Exception {
+        given(generateOrderTicketUseCase.generate(3L)).willReturn("%PDF-1.4".getBytes());
+
+        mockMvc.perform(get("/orders/3/ticket"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Type", MediaType.APPLICATION_PDF_VALUE))
+                .andExpect(header().string("Content-Disposition", "inline; filename=order-3-ticket.pdf"))
+                .andExpect(content().bytes("%PDF-1.4".getBytes()));
     }
 
     @EnableMethodSecurity
