@@ -1,8 +1,8 @@
 -- =============================================================================
 -- RESET + RE-SEED — vide toutes les données métier, ne conserve que `users`.
 --
--- Prérequis : la table users doit contenir au moins un utilisateur
--- (EMPLOYEE/MANAGER/ADMIN pour le staff, CUSTOMER pour les clients).
+-- Sans aucun utilisateur, les blocs qui en référencent un (@staff, @c1) ne
+-- sont pas insérés : la migration reste valide sur une base vide.
 -- revoked_tokens n'est pas vidée : les tokens révoqués restent invalides.
 --
 -- Cohérence des données :
@@ -95,53 +95,61 @@ INSERT INTO stocks (id, product_id, current_quantity, unit_price, entry_date, ex
 (7, 7, 165, 250,  '2025-07-05', '2026-07-05', NOW(6), NOW(6)),  -- 200 − 35
 (8, 8, 60,  60,   '2025-10-20', '2026-10-20', NOW(6), NOW(6));  -- 100 − 40
 
-INSERT INTO product_registrations (id, product_id, employee_user_id, quantity, registration_type, notes, registered_at) VALUES
-(1, 1, @staff, 60,  'IN', 'Livraison fournisseur', '2025-09-01 09:00:00'),
-(2, 2, @staff, 30,  'IN', 'Livraison fournisseur', '2025-09-01 09:10:00'),
-(3, 3, @staff, 20,  'IN', 'Livraison fournisseur', '2025-09-15 10:00:00'),
-(4, 4, @staff, 24,  'IN', 'Livraison fournisseur', '2025-10-01 08:30:00'),
-(5, 5, @staff, 8,   'IN', 'Livraison fournisseur', '2025-08-20 11:00:00'),
-(6, 6, @staff, 40,  'IN', 'Livraison fournisseur', '2025-10-10 14:00:00'),
-(7, 7, @staff, 200, 'IN', 'Livraison fournisseur', '2025-07-05 09:00:00'),
-(8, 8, @staff, 100, 'IN', 'Livraison fournisseur', '2025-10-20 15:00:00');
+INSERT INTO product_registrations (id, product_id, employee_user_id, quantity, registration_type, notes, registered_at)
+SELECT v.* FROM (VALUES
+ROW(1, 1, @staff, 60,  'IN', 'Livraison fournisseur', '2025-09-01 09:00:00'),
+ROW(2, 2, @staff, 30,  'IN', 'Livraison fournisseur', '2025-09-01 09:10:00'),
+ROW(3, 3, @staff, 20,  'IN', 'Livraison fournisseur', '2025-09-15 10:00:00'),
+ROW(4, 4, @staff, 24,  'IN', 'Livraison fournisseur', '2025-10-01 08:30:00'),
+ROW(5, 5, @staff, 8,   'IN', 'Livraison fournisseur', '2025-08-20 11:00:00'),
+ROW(6, 6, @staff, 40,  'IN', 'Livraison fournisseur', '2025-10-10 14:00:00'),
+ROW(7, 7, @staff, 200, 'IN', 'Livraison fournisseur', '2025-07-05 09:00:00'),
+ROW(8, 8, @staff, 100, 'IN', 'Livraison fournisseur', '2025-10-20 15:00:00')
+) v WHERE @staff IS NOT NULL;
 
-INSERT INTO stock_movements (id, stock_id, treatment_id, user_id, quantity, movement_type, notes, movement_date) VALUES
-(1, 1, NULL, @staff, 25, 'CONSUMPTION', 'Consommation lavage',       '2025-10-15 12:00:00'),
-(2, 2, NULL, @staff, 12, 'CONSUMPTION', 'Consommation adoucissant',  '2025-10-15 12:05:00'),
-(3, 3, NULL, @staff, 6,  'CONSUMPTION', 'Consommation détachage',    '2025-10-20 13:00:00'),
-(4, 4, NULL, @staff, 10, 'CONSUMPTION', 'Consommation désinfection', '2025-10-22 09:00:00'),
-(5, 5, NULL, @staff, 5,  'CONSUMPTION', 'Consommation repassage',    '2025-11-01 09:00:00'),
-(6, 6, NULL, @staff, 18, 'CONSUMPTION', 'Consommation parfumage',    '2025-11-02 10:00:00'),
-(7, 7, NULL, @staff, 35, 'CONSUMPTION', 'Consommation cintrage',     '2025-11-05 11:00:00'),
-(8, 8, NULL, @staff, 40, 'CONSUMPTION', 'Consommation emballage',    '2025-11-06 11:00:00');
+INSERT INTO stock_movements (id, stock_id, treatment_id, user_id, quantity, movement_type, notes, movement_date)
+SELECT v.* FROM (VALUES
+ROW(1, 1, NULL, @staff, 25, 'CONSUMPTION', 'Consommation lavage',       '2025-10-15 12:00:00'),
+ROW(2, 2, NULL, @staff, 12, 'CONSUMPTION', 'Consommation adoucissant',  '2025-10-15 12:05:00'),
+ROW(3, 3, NULL, @staff, 6,  'CONSUMPTION', 'Consommation détachage',    '2025-10-20 13:00:00'),
+ROW(4, 4, NULL, @staff, 10, 'CONSUMPTION', 'Consommation désinfection', '2025-10-22 09:00:00'),
+ROW(5, 5, NULL, @staff, 5,  'CONSUMPTION', 'Consommation repassage',    '2025-11-01 09:00:00'),
+ROW(6, 6, NULL, @staff, 18, 'CONSUMPTION', 'Consommation parfumage',    '2025-11-02 10:00:00'),
+ROW(7, 7, NULL, @staff, 35, 'CONSUMPTION', 'Consommation cintrage',     '2025-11-05 11:00:00'),
+ROW(8, 8, NULL, @staff, 40, 'CONSUMPTION', 'Consommation emballage',    '2025-11-06 11:00:00')
+) v WHERE @staff IS NOT NULL;
 
 -- ---------------------------------------------------------------------------
 -- 5. COMMANDES (total calculé à l'étape 6)
 -- ---------------------------------------------------------------------------
-INSERT INTO orders (id, client_user_id, deposit_date, expected_delivery_date, delivered_at, status, payment_status, notes, total_amount, discount_amount, created_at, updated_at) VALUES
-(1, @c1, '2025-11-03', '2025-11-06', '2025-11-06', 'DELIVERED',   'COMPLETED', 'Commande livrée',          0, 0,   '2025-11-03 09:00:00', '2025-11-06 17:00:00'),
-(2, @c2, '2025-11-04', '2025-11-10', '2025-11-09', 'DELIVERED',   'COMPLETED', 'Réduction fidélité 500 F', 0, 500, '2025-11-04 10:30:00', '2025-11-09 16:00:00'),
-(3, @c3, '2025-11-15', '2025-11-20', '2025-11-19', 'READY',       'PENDING',   'En attente de paiement',   0, 0,   '2025-11-15 08:45:00', '2025-11-19 12:00:00'),
-(4, @c1, '2025-11-25', '2025-12-02', '2025-12-02', 'IN_PROGRESS', 'PENDING',   'Costume à retoucher',      0, 0,   '2025-11-25 14:00:00', '2025-11-26 09:00:00'),
-(5, @c2, '2025-11-27', '2025-12-04', '2025-12-04', 'IN_PROGRESS', 'PENDING',   NULL,                       0, 0,   '2025-11-27 11:15:00', '2025-11-28 10:00:00'),
-(6, @c3, '2025-11-28', '2025-12-01', '2025-12-01', 'CANCELLED',   'REFUNDED',  'Annulée par le client',    0, 0,   '2025-11-28 09:30:00', '2025-11-28 15:00:00');
+INSERT INTO orders (id, client_user_id, deposit_date, expected_delivery_date, delivered_at, status, payment_status, notes, total_amount, discount_amount, created_at, updated_at)
+SELECT v.* FROM (VALUES
+ROW(1, @c1, '2025-11-03', '2025-11-06', '2025-11-06', 'DELIVERED',   'COMPLETED', 'Commande livrée',          0, 0,   '2025-11-03 09:00:00', '2025-11-06 17:00:00'),
+ROW(2, @c2, '2025-11-04', '2025-11-10', '2025-11-09', 'DELIVERED',   'COMPLETED', 'Réduction fidélité 500 F', 0, 500, '2025-11-04 10:30:00', '2025-11-09 16:00:00'),
+ROW(3, @c3, '2025-11-15', '2025-11-20', '2025-11-19', 'READY',       'PENDING',   'En attente de paiement',   0, 0,   '2025-11-15 08:45:00', '2025-11-19 12:00:00'),
+ROW(4, @c1, '2025-11-25', '2025-12-02', '2025-12-02', 'IN_PROGRESS', 'PENDING',   'Costume à retoucher',      0, 0,   '2025-11-25 14:00:00', '2025-11-26 09:00:00'),
+ROW(5, @c2, '2025-11-27', '2025-12-04', '2025-12-04', 'IN_PROGRESS', 'PENDING',   NULL,                       0, 0,   '2025-11-27 11:15:00', '2025-11-28 10:00:00'),
+ROW(6, @c3, '2025-11-28', '2025-12-01', '2025-12-01', 'CANCELLED',   'REFUNDED',  'Annulée par le client',    0, 0,   '2025-11-28 09:30:00', '2025-11-28 15:00:00')
+) v WHERE @staff IS NOT NULL;
 
 -- ---------------------------------------------------------------------------
 -- 6. ARTICLES, SERVICES APPLIQUÉS (au tarif courant) ET TOTAUX
 -- ---------------------------------------------------------------------------
-INSERT INTO articles (id, order_id, clothing_type, size, fabric, color, distinction, status, created_at, updated_at) VALUES
-(1,  1, 'SHIRT',     'M',     'COTTON',  'Blanc',           NULL,               'COMPLETED', '2025-11-03 09:10:00', '2025-11-06 17:00:00'),
-(2,  1, 'PANTS',     'L',     'BLENDED', 'Noir',            'Tache de café',    'COMPLETED', '2025-11-03 09:12:00', '2025-11-06 17:00:00'),
-(3,  2, 'JACKET',    'L',     'WOOL',    'Bleu marine',     NULL,               'COMPLETED', '2025-11-04 10:40:00', '2025-11-09 16:00:00'),
-(4,  2, 'DRESS',     'S',     'SILK',    'Rouge',           NULL,               'COMPLETED', '2025-11-04 10:45:00', '2025-11-09 16:00:00'),
-(5,  3, 'T_SHIRT',   'M',     'COTTON',  'Gris',            NULL,               'PACKED',    '2025-11-15 09:00:00', '2025-11-19 12:00:00'),
-(6,  3, 'JEANS',     'M',     'COTTON',  'Bleu',            'Tache de graisse', 'PACKED',    '2025-11-15 09:05:00', '2025-11-19 12:00:00'),
-(7,  4, 'SUIT',      'L',     'WOOL',    'Gris anthracite', 'Ourlet à reprendre','WASHING',  '2025-11-25 14:10:00', '2025-11-26 09:00:00'),
-(8,  4, 'SWEATER',   'M',     'WOOL',    'Beige',           NULL,               'WASHING',   '2025-11-25 14:15:00', '2025-11-26 09:00:00'),
-(9,  5, 'BLOUSE',    'S',     'SILK',    'Blanc',           NULL,               'IRONING',   '2025-11-27 11:20:00', '2025-11-28 10:00:00'),
-(10, 5, 'UNDERWEAR', 'UNIQUE','COTTON',  'Blanc',           NULL,               'PENDING',   '2025-11-27 11:25:00', '2025-11-28 10:00:00'),
-(11, 6, 'SHIRT',     'L',     'COTTON',  'Bleu clair',      NULL,               'PENDING',   '2025-11-28 09:35:00', '2025-11-28 15:00:00'),
-(12, 6, 'PANTS',     'M',     'BLENDED', 'Beige',           NULL,               'PENDING',   '2025-11-28 09:40:00', '2025-11-28 15:00:00');
+INSERT INTO articles (id, order_id, clothing_type, size, fabric, color, distinction, status, created_at, updated_at)
+SELECT v.* FROM (VALUES
+ROW(1,  1, 'SHIRT',     'M',     'COTTON',  'Blanc',           NULL,               'COMPLETED', '2025-11-03 09:10:00', '2025-11-06 17:00:00'),
+ROW(2,  1, 'PANTS',     'L',     'BLENDED', 'Noir',            'Tache de café',    'COMPLETED', '2025-11-03 09:12:00', '2025-11-06 17:00:00'),
+ROW(3,  2, 'JACKET',    'L',     'WOOL',    'Bleu marine',     NULL,               'COMPLETED', '2025-11-04 10:40:00', '2025-11-09 16:00:00'),
+ROW(4,  2, 'DRESS',     'S',     'SILK',    'Rouge',           NULL,               'COMPLETED', '2025-11-04 10:45:00', '2025-11-09 16:00:00'),
+ROW(5,  3, 'T_SHIRT',   'M',     'COTTON',  'Gris',            NULL,               'PACKED',    '2025-11-15 09:00:00', '2025-11-19 12:00:00'),
+ROW(6,  3, 'JEANS',     'M',     'COTTON',  'Bleu',            'Tache de graisse', 'PACKED',    '2025-11-15 09:05:00', '2025-11-19 12:00:00'),
+ROW(7,  4, 'SUIT',      'L',     'WOOL',    'Gris anthracite', 'Ourlet à reprendre','WASHING',  '2025-11-25 14:10:00', '2025-11-26 09:00:00'),
+ROW(8,  4, 'SWEATER',   'M',     'WOOL',    'Beige',           NULL,               'WASHING',   '2025-11-25 14:15:00', '2025-11-26 09:00:00'),
+ROW(9,  5, 'BLOUSE',    'S',     'SILK',    'Blanc',           NULL,               'IRONING',   '2025-11-27 11:20:00', '2025-11-28 10:00:00'),
+ROW(10, 5, 'UNDERWEAR', 'UNIQUE','COTTON',  'Blanc',           NULL,               'PENDING',   '2025-11-27 11:25:00', '2025-11-28 10:00:00'),
+ROW(11, 6, 'SHIRT',     'L',     'COTTON',  'Bleu clair',      NULL,               'PENDING',   '2025-11-28 09:35:00', '2025-11-28 15:00:00'),
+ROW(12, 6, 'PANTS',     'M',     'BLENDED', 'Beige',           NULL,               'PENDING',   '2025-11-28 09:40:00', '2025-11-28 15:00:00')
+) v WHERE @staff IS NOT NULL;
 
 INSERT INTO article_services (article_id, service, applied_price, position)
 SELECT a.id, s.service, sp.price, s.position
@@ -182,22 +190,28 @@ SET o.total_amount = (
 -- ---------------------------------------------------------------------------
 -- 7. PAIEMENTS, REÇUS, TICKETS
 -- ---------------------------------------------------------------------------
-INSERT INTO payments (id, order_id, payment_method_type, amount, payer_phone, transaction_reference, status, paid_at, created_by, created_at, updated_at) VALUES
-(1, 1, 'CASH',           (SELECT total_amount FROM orders WHERE id = 1), '+237 677 100 001', 'TXN-2025-0001', 'COMPLETED', '2025-11-06 17:00:00', @staff, '2025-11-06 17:00:00', '2025-11-06 17:00:00'),
-(2, 2, 'MOBILE_PAYMENT', (SELECT total_amount FROM orders WHERE id = 2), '+237 677 100 002', 'TXN-2025-0002', 'COMPLETED', '2025-11-09 16:00:00', @staff, '2025-11-09 16:00:00', '2025-11-09 16:00:00'),
-(3, 6, 'MOBILE_PAYMENT', (SELECT total_amount FROM orders WHERE id = 6), '+237 677 100 003', 'TXN-2025-0003', 'REFUNDED',  '2025-11-28 15:00:00', @staff, '2025-11-28 09:30:00', '2025-11-28 15:00:00');
+INSERT INTO payments (id, order_id, payment_method_type, amount, payer_phone, transaction_reference, status, paid_at, created_by, created_at, updated_at)
+SELECT v.* FROM (VALUES
+ROW(1, 1, 'CASH',           (SELECT total_amount FROM orders WHERE id = 1), '+237 677 100 001', 'TXN-2025-0001', 'COMPLETED', '2025-11-06 17:00:00', @staff, '2025-11-06 17:00:00', '2025-11-06 17:00:00'),
+ROW(2, 2, 'MOBILE_PAYMENT', (SELECT total_amount FROM orders WHERE id = 2), '+237 677 100 002', 'TXN-2025-0002', 'COMPLETED', '2025-11-09 16:00:00', @staff, '2025-11-09 16:00:00', '2025-11-09 16:00:00'),
+ROW(3, 6, 'MOBILE_PAYMENT', (SELECT total_amount FROM orders WHERE id = 6), '+237 677 100 003', 'TXN-2025-0003', 'REFUNDED',  '2025-11-28 15:00:00', @staff, '2025-11-28 09:30:00', '2025-11-28 15:00:00')
+) v WHERE @staff IS NOT NULL;
 
-INSERT INTO receipts (order_id, receipt_url, created_at) VALUES
-(1, '/receipts/order-1.pdf', '2025-11-06 17:00:00'),
-(2, '/receipts/order-2.pdf', '2025-11-09 16:00:00');
+INSERT INTO receipts (order_id, receipt_url, created_at)
+SELECT v.* FROM (VALUES
+ROW(1, '/receipts/order-1.pdf', '2025-11-06 17:00:00'),
+ROW(2, '/receipts/order-2.pdf', '2025-11-09 16:00:00')
+) v WHERE @staff IS NOT NULL;
 
-INSERT INTO tickets (order_id, barcode, status) VALUES
-(1, 'VIV-2025-0001', 'GENERATED'),
-(2, 'VIV-2025-0002', 'GENERATED'),
-(3, 'VIV-2025-0003', 'GENERATED'),
-(4, 'VIV-2025-0004', 'GENERATED'),
-(5, 'VIV-2025-0005', 'GENERATED'),
-(6, 'VIV-2025-0006', 'GENERATED');
+INSERT INTO tickets (order_id, barcode, status)
+SELECT v.* FROM (VALUES
+ROW(1, 'VIV-2025-0001', 'GENERATED'),
+ROW(2, 'VIV-2025-0002', 'GENERATED'),
+ROW(3, 'VIV-2025-0003', 'GENERATED'),
+ROW(4, 'VIV-2025-0004', 'GENERATED'),
+ROW(5, 'VIV-2025-0005', 'GENERATED'),
+ROW(6, 'VIV-2025-0006', 'GENERATED')
+) v WHERE @staff IS NOT NULL;
 
 COMMIT;
 

@@ -137,7 +137,7 @@ class OrderPaymentPersistenceIT {
 
     private Long insertUser(String username) {
         jdbcTemplate.update("INSERT INTO users (role, first_name, last_name, user_name, email, password, is_active) "
-                + "VALUES ('CLIENT', 'Test', 'User', ?, ?, 'secret', 1)", username, username + "@example.test");
+                + "VALUES ('CUSTOMER', 'Test', 'User', ?, ?, 'secret', 1)", username, username + "@example.test");
         return jdbcTemplate.queryForObject("SELECT id FROM users WHERE user_name = ?", Long.class, username);
     }
 }
