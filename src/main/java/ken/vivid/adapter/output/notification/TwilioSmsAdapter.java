@@ -30,7 +30,7 @@ public class TwilioSmsAdapter implements SendNotificationSms {
     @Override
     public void send(String to, String body) {
         if (!enabled) {
-            throw new NotificationDeliveryException("SMS désactivé (twilio.enabled=false)", null);
+            throw new NotificationDeliveryException("SMS désactivé (twilio.enabled=false)", null, false);
         }
         try {
             Message.creator(new PhoneNumber(toE164(to)), new PhoneNumber(fromNumber), body).create(client);

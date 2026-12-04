@@ -2,6 +2,7 @@ package ken.vivid.application.service.notification;
 
 import ken.vivid.domain.dto.MovementType;
 import ken.vivid.domain.entities.User;
+import ken.vivid.domain.entities.notification.Notification;
 import ken.vivid.domain.entities.article.AppliedService;
 import ken.vivid.domain.entities.article.Article;
 import ken.vivid.domain.entities.order.Order;
@@ -116,6 +117,22 @@ public class NotificationComposer {
                         client.getFirstName(), client.getLastName(), valueOrDash(client.getPhone()), money(netDue))
                 + "déjà payé %s, reste à payer %s. Statut : %s.".formatted(money(paid), money(remaining),
                 order.getStatus());
+    }
+
+    public NotificationMessage deliveryEscalated(Notification failed, User recipient) {
+        String body = """
+                Échec d'envoi définitif d'une notification au client %s %s (%s).
+
+                Notification #%d | canal %s | type %s | tentatives %d
+                Dernière erreur : %s
+                Objet original : %s
+
+                Coordonnées du client :
+                %s
+                """.formatted(recipient.getFirstName(), recipient.getLastName(), recipient.getUserName(),
+                failed.getId(), failed.getChannel(), failed.getType(), failed.getRetryCount(),
+                valueOrDash(failed.getErrorMessage()), failed.getSubject(), clientDetails(recipient));
+        return new NotificationMessage("Échec d'envoi de notification", body);
     }
 
     private String clientDetails(User client) {

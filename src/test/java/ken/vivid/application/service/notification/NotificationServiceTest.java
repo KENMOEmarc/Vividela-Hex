@@ -211,13 +211,86 @@ class NotificationServiceTest {
     void markAsReadRejectsOtherRecipient() {
         Notification notification = Notification.restore(5L, CLIENT_ID, NotificationType.ORDER_CREATED,
                 NotificationChannel.IN_APP, ORDER_ID, null, "s", "m", NotificationStatus.SUCCESS,
-                null, false, NOW, NOW);
+                null, false, 0, false, false, NOW, NOW);
         given(loadNotification.loadById(5L)).willReturn(Optional.of(notification));
 
         assertThatThrownBy(() -> service.markAsRead(99L, 5L))
                 .isInstanceOf(ResourceNotFoundException.class);
 
         verify(saveNotification, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("A transient email failure is retried and marked sent when the retry succeeds")
+    void failedEmailIsRetriedAndSent() {
+        Notification failed = Notification.restore(5L, CLIENT_ID, NotificationType.ACCOUNT_CREATED,
+                NotificationChannel.EMAIL, null, null, "Bienvenue", "corps", NotificationStatus.FAILED,
+                "smtp down", false, 1, true, false, NOW, null);
+        given(loadNotification.loadRetryCandidates(3, 100)).willReturn(List.of(failed));
+        given(loadUser.loadById(CLIENT_ID)).willReturn(Optional.of(aUser().withId(CLIENT_ID).build()));
+
+        service.retryFailedDeliveries(3, 100);
+
+        verify(sendNotificationEmail).send(anyString(), anyString(), anyString());
+        verify(saveNotification).save(notificationCaptor.capture());
+        assertThat(notificationCaptor.getValue().getStatus()).isEqualTo(NotificationStatus.SUCCESS);
+        assertThat(notificationCaptor.getValue().getErrorMessage()).isNull();
+    }
+
+    @Test
+    @DisplayName("A failed retry increments the attempt counter and keeps the notification retryable")
+    void failedRetryIncrementsCounter() {
+        Notification failed = Notification.restore(5L, CLIENT_ID, NotificationType.ACCOUNT_CREATED,
+                NotificationChannel.EMAIL, null, null, "Bienvenue", "corps", NotificationStatus.FAILED,
+                "smtp down", false, 1, true, false, NOW, null);
+        given(loadNotification.loadRetryCandidates(3, 100)).willReturn(List.of(failed));
+        given(loadUser.loadById(CLIENT_ID)).willReturn(Optional.of(aUser().withId(CLIENT_ID).build()));
+        doThrow(new NotificationDeliveryException("smtp down", null))
+                .when(sendNotificationEmail).send(anyString(), anyString(), anyString());
+
+        service.retryFailedDeliveries(3, 100);
+
+        verify(saveNotification).save(notificationCaptor.capture());
+        assertThat(notificationCaptor.getValue().getRetryCount()).isEqualTo(2);
+        assertThat(notificationCaptor.getValue().isRetryable()).isTrue();
+    }
+
+    @Test
+    @DisplayName("A non-retryable failure is never retried")
+    void nonRetryableFailureIsNotSentAgain() {
+        Notification failed = Notification.restore(5L, CLIENT_ID, NotificationType.PAYMENT_RECORDED,
+                NotificationChannel.SMS, ORDER_ID, PAYMENT_ID, "s", "m", NotificationStatus.FAILED,
+                "SMS désactivé", false, 0, false, false, NOW, null);
+        given(loadNotification.loadRetryCandidates(3, 100)).willReturn(List.of(failed));
+
+        service.retryFailedDeliveries(3, 100);
+
+        verify(sendNotificationSms, never()).send(anyString(), anyString());
+        verify(saveNotification, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Exhausted notifications escalate to every admin and manager, once")
+    void exhaustedNotificationEscalatesToStaff() {
+        Notification exhausted = Notification.restore(5L, CLIENT_ID, NotificationType.ORDER_CREATED,
+                NotificationChannel.EMAIL, ORDER_ID, null, "Commande", "corps", NotificationStatus.FAILED,
+                "smtp down", false, 3, true, false, NOW, null);
+        User admin = aUser().withId(50L).withRole(ken.vivid.domain.dto.Role.ADMIN).build();
+        User manager = aUser().withId(51L).withRole(ken.vivid.domain.dto.Role.MANAGER).build();
+        User employee = aUser().withId(52L).withRole(ken.vivid.domain.dto.Role.EMPLOYEE).build();
+        given(loadNotification.loadNewlyExhausted(3, 100)).willReturn(List.of(exhausted));
+        given(loadUser.loadAllUsers()).willReturn(List.of(admin, manager, employee));
+        given(loadUser.loadById(CLIENT_ID)).willReturn(Optional.of(aUser().withId(CLIENT_ID).build()));
+        given(saveNotification.save(any(Notification.class))).willAnswer(invocation -> invocation.getArgument(0));
+
+        service.escalateExhaustedDeliveries(3, 100);
+
+        verify(saveNotification, org.mockito.Mockito.atLeastOnce()).save(notificationCaptor.capture());
+        List<Notification> saved = notificationCaptor.getAllValues();
+        assertThat(saved.get(0).isEscalated()).isTrue();
+        assertThat(saved).filteredOn(n -> n.getType() == NotificationType.DELIVERY_ESCALATED
+                        && n.getChannel() == NotificationChannel.IN_APP)
+                .extracting(Notification::getRecipientUserId).containsExactlyInAnyOrder(50L, 51L);
     }
 
     private void stubPayment() {

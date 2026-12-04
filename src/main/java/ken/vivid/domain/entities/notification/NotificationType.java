@@ -6,7 +6,8 @@ public enum NotificationType {
     ORDER_STATUS_CHANGED(true),
     PAYMENT_RECORDED(false),
     PAYMENT_COMPLETED(true),
-    PAYMENT_FAILED(true);
+    PAYMENT_FAILED(true),
+    DELIVERY_ESCALATED(true);
 
     private final boolean critical;
 

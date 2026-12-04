@@ -54,6 +54,15 @@ public class NotificationJpaEntity {
     @Column(name = "is_read", nullable = false)
     private boolean read;
 
+    @Column(name = "retry_count", nullable = false)
+    private int retryCount;
+
+    @Column(name = "retryable", nullable = false)
+    private boolean retryable;
+
+    @Column(name = "escalated", nullable = false)
+    private boolean escalated;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 

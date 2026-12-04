@@ -6,7 +6,10 @@ import ken.vivid.application.port.output.notification.LoadNotification;
 import ken.vivid.application.port.output.notification.SaveNotification;
 import ken.vivid.domain.entities.notification.Notification;
 import ken.vivid.domain.entities.notification.NotificationChannel;
+import ken.vivid.domain.entities.notification.NotificationStatus;
+import ken.vivid.domain.entities.notification.NotificationType;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -30,6 +33,21 @@ public class NotificationPersistenceAdapter implements LoadNotification, SaveNot
     }
 
     @Override
+    public List<Notification> loadRetryCandidates(int maxAttempts, int limit) {
+        return repository.findByStatusAndRetryableTrueAndEscalatedFalseAndRetryCountLessThanOrderByIdAsc(
+                        NotificationStatus.FAILED, maxAttempts, PageRequest.of(0, limit))
+                .stream().map(NotificationPersistenceAdapter::toDomain).toList();
+    }
+
+    @Override
+    public List<Notification> loadNewlyExhausted(int maxAttempts, int limit) {
+        return repository.findByStatusAndRetryableTrueAndEscalatedFalseAndRetryCountGreaterThanEqualAndTypeNotOrderByIdAsc(
+                        NotificationStatus.FAILED, maxAttempts, NotificationType.DELIVERY_ESCALATED,
+                        PageRequest.of(0, limit))
+                .stream().map(NotificationPersistenceAdapter::toDomain).toList();
+    }
+
+    @Override
     public Notification save(Notification notification) {
         return toDomain(repository.save(toEntity(notification)));
     }
@@ -38,6 +56,7 @@ public class NotificationPersistenceAdapter implements LoadNotification, SaveNot
         return Notification.restore(entity.getId(), entity.getRecipientUserId(), entity.getType(),
                 entity.getChannel(), entity.getOrderId(), entity.getPaymentId(), entity.getSubject(),
                 entity.getMessage(), entity.getStatus(), entity.getErrorMessage(), entity.isRead(),
+                entity.getRetryCount(), entity.isRetryable(), entity.isEscalated(),
                 entity.getCreatedAt(), entity.getSentAt());
     }
 
@@ -48,6 +67,8 @@ public class NotificationPersistenceAdapter implements LoadNotification, SaveNot
                 .paymentId(notification.getPaymentId()).subject(notification.getSubject())
                 .message(notification.getMessage()).status(notification.getStatus())
                 .errorMessage(notification.getErrorMessage()).read(notification.isRead())
+                .retryCount(notification.getRetryCount()).retryable(notification.isRetryable())
+                .escalated(notification.isEscalated())
                 .createdAt(notification.getCreatedAt()).sentAt(notification.getSentAt()).build();
     }
 }
