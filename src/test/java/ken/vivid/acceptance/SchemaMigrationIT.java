@@ -68,7 +68,7 @@ class SchemaMigrationIT {
         jdbcTemplate.update("DELETE FROM orders WHERE id = 1");
         jdbcTemplate.update("DELETE FROM users WHERE id = 1");
         jdbcTemplate.update("INSERT INTO users (id, role, first_name, last_name, user_name, email, phone, " +
-                "password, loyalty_points, is_active) VALUES (1, 'CLIENT', 'Test', 'Client', 'test-client', " +
+                "password, loyalty_points, is_active) VALUES (1, 'CUSTOMER', 'Test', 'Client', 'test-client', " +
                 "'test-client@example.test', '5550100', 'encoded', 0, b'1')");
         jdbcTemplate.update("INSERT INTO orders (id, client_user_id, deposit_date, status, payment_status, " +
                 "total_amount, discount_amount, created_at, updated_at) VALUES (1, 1, '2026-01-01', " +

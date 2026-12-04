@@ -6,6 +6,7 @@ import ken.vivid.domain.exception.InvalidStateTransitionException;
 import ken.vivid.domain.exception.ResourceNotFoundException;
 import ken.vivid.application.port.input.order.createOrder.CreateOrderCommand;
 import ken.vivid.application.port.input.order.updateOrder.UpdateOrderCommand;
+import ken.vivid.application.port.output.event.PublishDomainEvent;
 import ken.vivid.application.port.output.order.DeleteOrder;
 import ken.vivid.application.port.output.order.LoadOrder;
 import ken.vivid.application.port.output.order.SaveOrder;
@@ -56,6 +57,8 @@ class OrderServiceTest {
     private DeleteOrder deleteOrder;
     @Mock
     private LoadPayment loadPayment;
+    @Mock
+    private PublishDomainEvent publishDomainEvent;
 
     @Spy
     private Clock clock = Clock.fixed(Instant.parse("2025-01-01T10:00:00Z"), ZoneOffset.UTC);

@@ -1,6 +1,7 @@
 package ken.vivid.application.service.order;
 
 import ken.vivid.application.port.output.TransactionRunner;
+import ken.vivid.application.port.output.event.PublishDomainEvent;
 import ken.vivid.application.port.output.payment.LoadPayment;
 import ken.vivid.domain.exception.InvalidRequestException;
 import ken.vivid.domain.exception.InvalidStateTransitionException;
@@ -16,6 +17,8 @@ import ken.vivid.application.port.output.order.SaveOrder;
 import ken.vivid.domain.dto.MovementType;
 import ken.vivid.domain.entities.order.Order;
 import ken.vivid.domain.entities.payment.PaymentStatus;
+import ken.vivid.domain.event.OrderCreated;
+import ken.vivid.domain.event.OrderStatusChanged;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -34,25 +37,32 @@ public class OrderService implements CreateOrderUseCase, GetOrderUseCase,
     private final DeleteOrder deleteOrder;
     private final LoadPayment loadPayment;
     private final TransactionRunner transactionRunner;
+    private final PublishDomainEvent publishDomainEvent;
     private final Clock clock;
 
     public OrderService(LoadOrder loadOrder, SaveOrder saveOrder, DeleteOrder deleteOrder,
-                        LoadPayment loadPayment, TransactionRunner transactionRunner, Clock clock) {
+                        LoadPayment loadPayment, TransactionRunner transactionRunner,
+                        PublishDomainEvent publishDomainEvent, Clock clock) {
         this.clock = clock;
         this.loadOrder = loadOrder;
         this.saveOrder = saveOrder;
         this.deleteOrder = deleteOrder;
         this.loadPayment = loadPayment;
         this.transactionRunner = transactionRunner;
+        this.publishDomainEvent = publishDomainEvent;
     }
 
     @Override
     public Order create(CreateOrderCommand command) {
         Instant now = clock.instant();
-        return saveOrder.save(Order.create(null, command.clientId(), LocalDate.now(clock),
-                command.expectedDeliveryDate(), null, MovementType.OrderStatus.RECEIVED,
-                PaymentStatus.PENDING, command.notes(),
-                amount(command.totalAmount()), amount(command.discountAmount()), now, now));
+        return transactionRunner.inTransaction(() -> {
+            Order saved = saveOrder.save(Order.create(null, command.clientId(), LocalDate.now(clock),
+                    command.expectedDeliveryDate(), null, MovementType.OrderStatus.RECEIVED,
+                    PaymentStatus.PENDING, command.notes(),
+                    amount(command.totalAmount()), amount(command.discountAmount()), now, now));
+            publishDomainEvent.publish(new OrderCreated(saved.getId()));
+            return saved;
+        });
     }
 
     @Override
@@ -83,6 +93,7 @@ public class OrderService implements CreateOrderUseCase, GetOrderUseCase,
             }
 
             Instant now = clock.instant();
+            MovementType.OrderStatus previousStatus = target.getStatus();
             target.updateDetails(command.expectedDeliveryDate(), command.notes(),
                     amount(command.discountAmount()), now);
             if (next == MovementType.OrderStatus.DELIVERED) {
@@ -91,7 +102,11 @@ public class OrderService implements CreateOrderUseCase, GetOrderUseCase,
             } else if (next == MovementType.OrderStatus.CANCELLED) {
                 target.markCancelled(now);
             }
-            return saveOrder.save(target);
+            Order saved = saveOrder.save(target);
+            if (previousStatus != saved.getStatus()) {
+                publishDomainEvent.publish(new OrderStatusChanged(saved.getId(), previousStatus, saved.getStatus()));
+            }
+            return saved;
         });
     }
 
