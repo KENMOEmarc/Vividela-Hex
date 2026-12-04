@@ -19,6 +19,9 @@ public class OrderPersistenceAdapter implements LoadOrder, SaveOrder, DeleteOrde
     public Optional<Order> loadOrderById(Long id) { return repository.findById(id).map(OrderPersistenceAdapter::toDomain); }
 
     @Override
+    public Optional<Order> lockById(Long id) { return repository.findLockedById(id).map(OrderPersistenceAdapter::toDomain); }
+
+    @Override
     public List<Order> loadOrderAll() {
         return repository.findAll().stream().map(OrderPersistenceAdapter::toDomain).toList();
     }

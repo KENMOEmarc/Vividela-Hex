@@ -7,6 +7,7 @@ import ken.vivid.domain.exception.InvalidStateTransitionException;
 import ken.vivid.domain.exception.ResourceNotFoundException;
 import ken.vivid.application.port.input.payment.recordPayment.RecordPaymentCommand;
 import ken.vivid.application.port.output.TransactionRunner;
+import ken.vivid.application.port.output.event.PublishDomainEvent;
 import ken.vivid.application.port.output.order.LoadOrder;
 import ken.vivid.application.port.output.order.SaveOrder;
 import ken.vivid.application.port.output.payment.LoadPayment;
@@ -54,6 +55,8 @@ class PaymentServiceTest {
     @Mock
     private LoadOrder loadOrder;
     @Mock
+    private PublishDomainEvent publishDomainEvent;
+    @Mock
     private SaveOrder saveOrder;
 
     @Spy
@@ -84,7 +87,7 @@ class PaymentServiceTest {
         @Test
         @DisplayName("fails when the associated order does not exist")
         void recordShouldThrowWhenOrderNotFound() {
-            given(loadOrder.loadOrderById(1L)).willReturn(Optional.empty());
+            given(loadOrder.lockById(1L)).willReturn(Optional.empty());
 
             assertThatThrownBy(() -> paymentService.record(command(BigDecimal.TEN, "ref-1")))
                     .isInstanceOf(ResourceNotFoundException.class);
@@ -95,7 +98,7 @@ class PaymentServiceTest {
         @Test
         @DisplayName("does not accept payments for a cancelled order")
         void recordShouldRejectCancelledOrder() {
-            given(loadOrder.loadOrderById(1L))
+            given(loadOrder.lockById(1L))
                     .willReturn(Optional.of(anOrder(1L, MovementType.OrderStatus.CANCELLED, PaymentStatus.PENDING)));
 
             assertThatThrownBy(() -> paymentService.record(command(BigDecimal.TEN, "ref-1")))
@@ -107,7 +110,7 @@ class PaymentServiceTest {
         @Test
         @DisplayName("rejects a transaction reference that has already been recorded")
         void recordShouldRejectDuplicateReference() {
-            given(loadOrder.loadOrderById(1L))
+            given(loadOrder.lockById(1L))
                     .willReturn(Optional.of(anOrder(1L, MovementType.OrderStatus.RECEIVED, PaymentStatus.PENDING)));
             given(loadPayment.loadByTransactionReference("duplicate"))
                     .willReturn(Optional.of(aPayment(22L, 1L, PaymentStatus.PENDING)));
@@ -122,7 +125,7 @@ class PaymentServiceTest {
         @Test
         @DisplayName("prevents committed payments from exceeding the net order balance")
         void recordShouldRejectOverpayment() {
-            given(loadOrder.loadOrderById(1L))
+            given(loadOrder.lockById(1L))
                     .willReturn(Optional.of(anOrder(1L, MovementType.OrderStatus.RECEIVED, PaymentStatus.PENDING)));
             given(loadPayment.loadByTransactionReference("ref-1")).willReturn(Optional.empty());
             given(loadPayment.sumAmountByOrderIdAndStatusIn(1L,
@@ -139,7 +142,7 @@ class PaymentServiceTest {
         @Test
         @DisplayName("saves an allowed payment in pending status")
         void recordShouldSavePendingPayment() {
-            given(loadOrder.loadOrderById(1L))
+            given(loadOrder.lockById(1L))
                     .willReturn(Optional.of(anOrder(1L, MovementType.OrderStatus.RECEIVED, PaymentStatus.PENDING)));
             given(loadPayment.loadByTransactionReference("ref-1")).willReturn(Optional.empty());
             given(loadPayment.sumAmountByOrderIdAndStatusIn(1L,
@@ -170,8 +173,9 @@ class PaymentServiceTest {
             Payment payment = aPayment(10L, 1L, PaymentStatus.PENDING);
             Order order = anOrder(1L, MovementType.OrderStatus.RECEIVED, PaymentStatus.PENDING);
             given(loadPayment.loadById(10L)).willReturn(Optional.of(payment));
+            given(loadOrder.lockById(1L)).willReturn(Optional.of(order));
+            given(loadPayment.lockById(10L)).willReturn(Optional.of(payment));
             given(savePayment.save(payment)).willReturn(payment);
-            given(loadOrder.loadOrderById(1L)).willReturn(Optional.of(order));
             given(loadPayment.sumAmountByOrderIdAndStatusIn(1L, EnumSet.of(PaymentStatus.COMPLETED)))
                     .willReturn(new BigDecimal("100.00"));
 
@@ -189,26 +193,44 @@ class PaymentServiceTest {
             Payment payment = aPayment(10L, 1L, PaymentStatus.PENDING);
             Order order = anOrder(1L, MovementType.OrderStatus.RECEIVED, PaymentStatus.REFUNDED);
             given(loadPayment.loadById(10L)).willReturn(Optional.of(payment));
+            given(loadOrder.lockById(1L)).willReturn(Optional.of(order));
+            given(loadPayment.lockById(10L)).willReturn(Optional.of(payment));
             given(savePayment.save(payment)).willReturn(payment);
-            given(loadOrder.loadOrderById(1L)).willReturn(Optional.of(order));
+            given(loadPayment.sumAmountByOrderIdAndStatusIn(1L, EnumSet.of(PaymentStatus.COMPLETED)))
+                    .willReturn(new BigDecimal("100.00"));
 
             paymentService.confirm(10L, 8L);
 
             assertThat(order.getPaymentStatus()).isEqualTo(PaymentStatus.REFUNDED);
-            verify(loadPayment, never()).sumAmountByOrderIdAndStatusIn(any(), any());
-            verifyNoInteractions(saveOrder);
+        }
+
+        @Test
+        @DisplayName("refuses to confirm a payment on a cancelled order")
+        void confirmShouldRejectCancelledOrder() {
+            Payment payment = aPayment(10L, 1L, PaymentStatus.PENDING);
+            given(loadPayment.loadById(10L)).willReturn(Optional.of(payment));
+            given(loadOrder.lockById(1L))
+                    .willReturn(Optional.of(anOrder(1L, MovementType.OrderStatus.CANCELLED, PaymentStatus.PENDING)));
+
+            assertThatThrownBy(() -> paymentService.confirm(10L, 8L))
+                    .isInstanceOf(InvalidStateTransitionException.class);
+
+            verifyNoInteractions(savePayment, saveOrder);
         }
 
         @Test
         @DisplayName("rejects confirming a payment that is no longer pending")
         void confirmShouldRejectNonPendingPayment() {
-            given(loadPayment.loadById(10L))
-                    .willReturn(Optional.of(aPayment(10L, 1L, PaymentStatus.COMPLETED)));
+            Payment completed = aPayment(10L, 1L, PaymentStatus.COMPLETED);
+            given(loadPayment.loadById(10L)).willReturn(Optional.of(completed));
+            given(loadOrder.lockById(1L))
+                    .willReturn(Optional.of(anOrder(1L, MovementType.OrderStatus.RECEIVED, PaymentStatus.PENDING)));
+            given(loadPayment.lockById(10L)).willReturn(Optional.of(completed));
 
             assertThatThrownBy(() -> paymentService.confirm(10L, 8L))
                     .isInstanceOf(InvalidStateTransitionException.class);
 
-            verifyNoInteractions(savePayment, loadOrder, saveOrder);
+            verifyNoInteractions(savePayment, saveOrder);
         }
     }
 

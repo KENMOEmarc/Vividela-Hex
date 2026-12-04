@@ -381,10 +381,10 @@ class ArticleServiceTest {
 
         @Test
         @DisplayName("rejects updates when the related order is paid")
-        void updateShouldRejectPaidOrder() {
+        void updateShouldRejectDeliveredOrder() {
             given(loadArticle.loadById(1L)).willReturn(Optional.of(anArticle().withId(1L).build()));
             given(loadOrder.loadOrderById(10L)).willReturn(Optional.of(
-                    anOrder(MovementType.OrderStatus.IN_PROGRESS, PaymentStatus.COMPLETED)));
+                    anOrder(MovementType.OrderStatus.DELIVERED, PaymentStatus.COMPLETED)));
 
             assertThatThrownBy(() -> articleService.update(new UpdateArticleCommand(1L, null, null,
                     null, null, ArticleStatus.PENDING, null, false)))

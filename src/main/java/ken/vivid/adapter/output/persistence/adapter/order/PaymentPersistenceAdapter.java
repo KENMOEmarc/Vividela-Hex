@@ -27,6 +27,11 @@ public class PaymentPersistenceAdapter implements LoadPayment, SavePayment {
     }
 
     @Override
+    public Optional<Payment> lockById(Long id) {
+        return paymentRepository.findLockedById(id).map(this::toDomain);
+    }
+
+    @Override
     public List<Payment> loadByOrderId(Long orderId) {
         return paymentRepository.findByOrderId(orderId)
                 .stream().map(this::toDomain)

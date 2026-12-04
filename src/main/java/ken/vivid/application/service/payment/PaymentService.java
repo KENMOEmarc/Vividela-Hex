@@ -8,6 +8,7 @@ import ken.vivid.application.port.input.payment.*;
 import ken.vivid.application.port.input.payment.recordPayment.RecordPaymentCommand;
 import ken.vivid.application.port.input.payment.recordPayment.RecordPaymentUseCase;
 import ken.vivid.application.port.output.TransactionRunner;
+import ken.vivid.application.port.output.event.PublishDomainEvent;
 import ken.vivid.application.port.output.order.LoadOrder;
 import ken.vivid.application.port.output.order.SaveOrder;
 import ken.vivid.application.port.output.payment.LoadPayment;
@@ -16,10 +17,12 @@ import ken.vivid.domain.dto.MovementType;
 import ken.vivid.domain.entities.order.Order;
 import ken.vivid.domain.entities.payment.Payment;
 import ken.vivid.domain.entities.payment.PaymentStatus;
+import ken.vivid.domain.event.PaymentCompleted;
+import ken.vivid.domain.event.PaymentFailed;
+import ken.vivid.domain.event.PaymentRecorded;
 
 import java.math.BigDecimal;
 import java.time.Clock;
-import java.time.Instant;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
@@ -27,9 +30,9 @@ import java.util.Set;
 /**
  * Application service for the Payment module.
  * <p>
- * Business rules (ported from the layered reference implementation):
+ * Business rules:
  * <ul>
- *     <li>a cancelled order can no longer receive payments;</li>
+ *     <li>a cancelled order can no longer receive or confirm payments;</li>
  *     <li>the payment amount must be strictly positive;</li>
  *     <li>a transaction reference cannot be recorded twice (double click /
  *     replayed webhook guard);</li>
@@ -41,6 +44,8 @@ import java.util.Set;
  *     the sum of its COMPLETED payments, without ever overriding a manual
  *     REFUNDED status.</li>
  * </ul>
+ * Recording and confirming lock the order row, so concurrent payments on one
+ * order are checked against each other's committed amounts.
  */
 public class PaymentService implements RecordPaymentUseCase, ConfirmPaymentUseCase,
         FailPaymentUseCase, GetPaymentUseCase {
@@ -54,9 +59,12 @@ public class PaymentService implements RecordPaymentUseCase, ConfirmPaymentUseCa
     private final SaveOrder saveOrder;
     private final Clock clock;
     private final TransactionRunner transactionRunner;
+    private final PublishDomainEvent publishDomainEvent;
 
-    public PaymentService(LoadPayment loadPayment, SavePayment savePayment, LoadOrder loadOrder, SaveOrder saveOrder, Clock clock, TransactionRunner transactionRunner) {
+    public PaymentService(LoadPayment loadPayment, SavePayment savePayment, LoadOrder loadOrder, SaveOrder saveOrder,
+                          Clock clock, TransactionRunner transactionRunner, PublishDomainEvent publishDomainEvent) {
         this.transactionRunner = transactionRunner;
+        this.publishDomainEvent = publishDomainEvent;
         this.clock = clock;
         this.loadPayment = loadPayment;
         this.savePayment = savePayment;
@@ -70,53 +78,59 @@ public class PaymentService implements RecordPaymentUseCase, ConfirmPaymentUseCa
             throw new InvalidRequestException("Payment amount must be strictly positive");
         }
 
-        Order order = loadOrder.loadOrderById(command.orderId())
-                .orElseThrow(() -> new ResourceNotFoundException("Order not found : " + command.orderId()));
+        return transactionRunner.inTransaction(() -> {
+            Order order = lockedOrder(command.orderId());
+            ensureNotCancelled(order);
 
-        if (order.getStatus() == MovementType.OrderStatus.CANCELLED) {
-            throw new InvalidStateTransitionException(
-                    "Cannot record a payment: order " + order.getId() + " is cancelled");
-        }
+            if (command.transactionReference() != null && !command.transactionReference().isBlank()) {
+                loadPayment.loadByTransactionReference(command.transactionReference())
+                        .ifPresent(existing -> {
+                            throw new DuplicateResourceException(
+                                    "A payment with transaction reference '" + command.transactionReference()
+                                            + "' has already been recorded (payment #" + existing.getId() + ")");
+                        });
+            }
 
-        if (command.transactionReference() != null && !command.transactionReference().isBlank()) {
-            loadPayment.loadByTransactionReference(command.transactionReference())
-                    .ifPresent(existing -> {
-                        throw new DuplicateResourceException(
-                                "A payment with transaction reference '" + command.transactionReference()
-                                        + "' has already been recorded (payment #" + existing.getId() + ")");
-                    });
-        }
+            BigDecimal netAmountDue = order.getNetAmountDue();
+            BigDecimal alreadyCommitted = loadPayment.sumAmountByOrderIdAndStatusIn(order.getId(), COMMITTED_STATUSES);
+            BigDecimal newTotal = alreadyCommitted.add(command.amount());
+            if (newTotal.compareTo(netAmountDue) > 0) {
+                BigDecimal remaining = netAmountDue.subtract(alreadyCommitted);
+                throw new InvalidRequestException(
+                        "This payment of " + command.amount() + " exceeds the remaining balance of order "
+                                + order.getId() + " (" + (remaining.signum() > 0 ? remaining : BigDecimal.ZERO)
+                                + " remaining out of a net total of " + netAmountDue + ")");
+            }
 
-        BigDecimal netAmountDue = order.getNetAmountDue();
-        BigDecimal alreadyCommitted = loadPayment.sumAmountByOrderIdAndStatusIn(order.getId(), COMMITTED_STATUSES);
-        BigDecimal newTotal = alreadyCommitted.add(command.amount());
-        if (newTotal.compareTo(netAmountDue) > 0) {
-            BigDecimal remaining = netAmountDue.subtract(alreadyCommitted);
-            throw new InvalidRequestException(
-                    "This payment of " + command.amount() + " exceeds the remaining balance of order "
-                            + order.getId() + " (" + (remaining.signum() > 0 ? remaining : BigDecimal.ZERO)
-                            + " remaining out of a net total of " + netAmountDue + ")");
-        }
-
-        Payment payment = Payment.create(order.getId(), command.paymentMethod(), command.amount(),
-                command.payerPhone(), command.transactionReference(), PaymentStatus.PENDING,
-                null, command.actingUserId(), clock.instant(), clock.instant());
-
-        return transactionRunner.inTransaction(() -> savePayment.save(payment));
+            Payment payment = Payment.create(order.getId(), command.paymentMethod(), command.amount(),
+                    command.payerPhone(), command.transactionReference(), PaymentStatus.PENDING,
+                    null, command.actingUserId(), clock.instant(), clock.instant());
+            Payment saved = savePayment.save(payment);
+            publishDomainEvent.publish(new PaymentRecorded(saved.getId()));
+            return saved;
+        });
     }
 
     @Override
     public Payment confirm(Long paymentId, Long actingUserId) {
-        Payment payment = getById(paymentId);
-        if (payment.getStatus() != PaymentStatus.PENDING) {
-            throw new InvalidStateTransitionException(
-                    "Only a PENDING payment can be confirmed (current status: " + payment.getStatus() + ")");
-        }
-
-        payment.markCompleted(clock.instant());
+        Payment unlocked = getById(paymentId);
         return transactionRunner.inTransaction(() -> {
+            Order order = lockedOrder(unlocked.getOrderId());
+            ensureNotCancelled(order);
+
+            Payment payment = loadPayment.lockById(paymentId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Payment not found : " + paymentId));
+            if (payment.getStatus() != PaymentStatus.PENDING) {
+                throw new InvalidStateTransitionException(
+                        "Only a PENDING payment can be confirmed (current status: " + payment.getStatus() + ")");
+            }
+
+            payment.markCompleted(clock.instant());
             Payment saved = savePayment.save(payment);
-            reconcileOrderPaymentStatus(payment.getOrderId());
+            BigDecimal completedTotal = loadPayment.sumAmountByOrderIdAndStatusIn(order.getId(), COMPLETED_STATUS);
+            order.applyCompletedPayments(completedTotal, clock.instant());
+            saveOrder.save(order);
+            publishDomainEvent.publish(new PaymentCompleted(saved.getId()));
             return saved;
         });
     }
@@ -130,7 +144,11 @@ public class PaymentService implements RecordPaymentUseCase, ConfirmPaymentUseCa
         }
 
         payment.markFailed(clock.instant());
-        return transactionRunner.inTransaction(() -> savePayment.save(payment));
+        return transactionRunner.inTransaction(() -> {
+            Payment saved = savePayment.save(payment);
+            publishDomainEvent.publish(new PaymentFailed(saved.getId()));
+            return saved;
+        });
 
     }
 
@@ -145,35 +163,15 @@ public class PaymentService implements RecordPaymentUseCase, ConfirmPaymentUseCa
         return loadPayment.loadByOrderId(orderId);
     }
 
-    /**
-     * Recomputes {@code Order.paymentStatus} from the sum of its COMPLETED
-     * payments compared to its net amount due:
-     * <ul>
-     *     <li>completed total &gt;= net amount due (and net amount due &gt; 0) → COMPLETED;</li>
-     *     <li>otherwise (partial or no confirmed payment) → PENDING.</li>
-     * </ul>
-     * Never touches an order already manually set to REFUNDED (e.g. a refund
-     * handled by staff outside the payment collection flow).
-     */
-    private void reconcileOrderPaymentStatus(Long orderId) {
-        Order order = loadOrder.loadOrderById(orderId)
+    private Order lockedOrder(Long orderId) {
+        return loadOrder.lockById(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found : " + orderId));
-
-        if (order.getPaymentStatus() == PaymentStatus.REFUNDED) {
-            return;
-        }
-
-        BigDecimal netAmountDue = order.getNetAmountDue();
-        BigDecimal completedTotal = loadPayment.sumAmountByOrderIdAndStatusIn(orderId, COMPLETED_STATUS);
-
-        PaymentStatus newStatus = completedTotal.compareTo(netAmountDue) >= 0 && netAmountDue.signum() > 0
-                ? PaymentStatus.COMPLETED
-                : PaymentStatus.PENDING;
-
-        if (newStatus != order.getPaymentStatus()) {
-            order.updatePaymentStatus(newStatus, clock.instant());
-            saveOrder.save(order);
-        }
     }
 
+    private void ensureNotCancelled(Order order) {
+        if (order.getStatus() == MovementType.OrderStatus.CANCELLED) {
+            throw new InvalidStateTransitionException(
+                    "Cannot change payments: order " + order.getId() + " is cancelled");
+        }
+    }
 }

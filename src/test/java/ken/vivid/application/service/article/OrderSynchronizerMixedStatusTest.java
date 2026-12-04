@@ -1,6 +1,8 @@
 package ken.vivid.application.service.article;
 
 import ken.vivid.application.port.output.article.LoadArticle;
+import ken.vivid.application.port.output.event.PublishDomainEvent;
+import ken.vivid.application.port.output.payment.LoadPayment;
 import ken.vivid.application.port.output.order.LoadOrder;
 import ken.vivid.application.port.output.order.SaveOrder;
 import ken.vivid.domain.dto.ArticleStatus;
@@ -22,6 +24,7 @@ import java.util.Optional;
 
 import static ken.vivid.support.ArticleTestBuilder.anArticle;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 
 @ExtendWith(MockitoExtension.class)
@@ -33,6 +36,10 @@ class OrderSynchronizerMixedStatusTest {
     private SaveOrder saveOrder;
     @Mock
     private LoadArticle loadArticle;
+    @Mock
+    private LoadPayment loadPayment;
+    @Mock
+    private PublishDomainEvent publishDomainEvent;
     @Mock
     private Clock clock;
     @InjectMocks
@@ -48,6 +55,7 @@ class OrderSynchronizerMixedStatusTest {
         given(loadArticle.loadByOrderId(10L)).willReturn(List.of(
                 anArticle().withStatus(ArticleStatus.COMPLETED).build(), anArticle().withId(2L).build()));
         given(clock.instant()).willReturn(now);
+        given(loadPayment.sumAmountByOrderIdAndStatusIn(any(), any())).willReturn(BigDecimal.ZERO);
         given(saveOrder.save(order)).willReturn(order);
 
         synchronizer.synchronize(10L);

@@ -6,6 +6,13 @@ import ken.vivid.application.port.output.article.SaveArticle;
 import ken.vivid.application.port.output.auth.*;
 import ken.vivid.application.port.output.TransactionRunner;
 import ken.vivid.application.port.output.event.PublishDomainEvent;
+import ken.vivid.application.port.output.notification.LoadNotification;
+import ken.vivid.application.port.output.notification.SaveNotification;
+import ken.vivid.application.port.output.notification.SendNotificationEmail;
+import ken.vivid.application.port.output.notification.SendNotificationSms;
+import ken.vivid.application.service.notification.NotificationComposer;
+import ken.vivid.application.service.notification.NotificationService;
+import ken.vivid.application.port.output.article.LoadArticle;
 import ken.vivid.application.port.output.payment.LoadPayment;
 import ken.vivid.application.port.output.payment.SavePayment;
 import ken.vivid.application.port.output.product.*;
@@ -29,6 +36,7 @@ import ken.vivid.application.service.product.StockAllocationPolicy;
 import ken.vivid.application.service.product.StockService;
 import ken.vivid.application.service.auth.UserService;
 import ken.vivid.application.service.order.OrderService;
+import ken.vivid.application.service.order.OrderTicketService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -42,9 +50,11 @@ public class AppConfig {
                                    SaveUser saveUser,
                                    PasswordEncoder passwordEncoder,
                                    TokenGenerator tokenGenerator,
-                                   TokenBlacklist tokenBlacklist) {
+                                   TokenBlacklist tokenBlacklist,
+                                   TransactionRunner transactionRunner,
+                                   PublishDomainEvent publishDomainEvent) {
         return new AuthService(loadUser, saveUser, passwordEncoder,
-                tokenGenerator, tokenBlacklist);
+                tokenGenerator, tokenBlacklist, transactionRunner, publishDomainEvent);
     }
 
     @Bean
@@ -90,21 +100,49 @@ public class AppConfig {
 
     @Bean
     public OrderService orderService(LoadOrder loadOrder, SaveOrder saveOrder, DeleteOrder deleteOrder,
-                                    OrderSynchronizer orderSynchronizer, Clock clock) {
-        return new OrderService(loadOrder, saveOrder, deleteOrder, orderSynchronizer, clock);
+                                    LoadPayment loadPayment, TransactionRunner transactionRunner,
+                                    PublishDomainEvent publishDomainEvent, Clock clock) {
+        return new OrderService(loadOrder, saveOrder, deleteOrder, loadPayment, transactionRunner,
+                publishDomainEvent, clock);
     }
 
     @Bean
     public PaymentService paymentService(LoadPayment loadPayment, SavePayment savePayment,
                                          LoadOrder loadOrder, SaveOrder saveOrder, Clock clock,
-                                         TransactionRunner transactionRunner) {
-        return new PaymentService(loadPayment, savePayment, loadOrder, saveOrder, clock, transactionRunner);
+                                         TransactionRunner transactionRunner,
+                                         PublishDomainEvent publishDomainEvent) {
+        return new PaymentService(loadPayment, savePayment, loadOrder, saveOrder, clock, transactionRunner,
+                publishDomainEvent);
+    }
+
+    @Bean
+    public NotificationComposer notificationComposer() {
+        return new NotificationComposer();
+    }
+
+    @Bean
+    public NotificationService notificationService(LoadUser loadUser, LoadOrder loadOrder,
+                                                   LoadArticle loadArticle, LoadPayment loadPayment,
+                                                   LoadNotification loadNotification,
+                                                   SaveNotification saveNotification,
+                                                   SendNotificationEmail sendNotificationEmail,
+                                                   SendNotificationSms sendNotificationSms,
+                                                   NotificationComposer composer, Clock clock) {
+        return new NotificationService(loadUser, loadOrder, loadArticle, loadPayment, loadNotification,
+                saveNotification, sendNotificationEmail, sendNotificationSms, composer, clock);
+    }
+
+    @Bean
+    public OrderTicketService orderTicketService(LoadOrder loadOrder, LoadArticle loadArticle,
+                                                 LoadPayment loadPayment, RenderOrderTicket renderOrderTicket) {
+        return new OrderTicketService(loadOrder, loadArticle, loadPayment, renderOrderTicket);
     }
 
     @Bean
     public OrderSynchronizer orderSynchronizer(LoadOrder loadOrder, SaveOrder saveOrder,
-                                               LoadArticle loadArticle, Clock clock) {
-        return new OrderSynchronizer(loadOrder, saveOrder, loadArticle, clock);
+                                               LoadArticle loadArticle, LoadPayment loadPayment,
+                                               PublishDomainEvent publishDomainEvent, Clock clock) {
+        return new OrderSynchronizer(loadOrder, saveOrder, loadArticle, loadPayment, publishDomainEvent, clock);
     }
 
     @Bean
