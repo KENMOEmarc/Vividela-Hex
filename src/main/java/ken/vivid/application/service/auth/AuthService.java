@@ -10,10 +10,13 @@ import ken.vivid.domain.exception.auth.InvalidCredentialsException;
 import ken.vivid.domain.exception.auth.PasswordMismatchException;
 import ken.vivid.domain.exception.auth.UserAlreadyExistsException;
 import ken.vivid.domain.exception.InvalidRequestException;
+import ken.vivid.application.port.output.TransactionRunner;
 import ken.vivid.application.port.output.auth.*;
+import ken.vivid.application.port.output.event.PublishDomainEvent;
 import ken.vivid.domain.entities.AuthResult;
 import ken.vivid.domain.entities.User;
 import ken.vivid.domain.dto.Role;
+import ken.vivid.domain.event.UserRegistered;
 
 public class AuthService implements LoginUseCase,
         LogoutUseCase, RegisterUseCase, GetCurrentUserUseCase {
@@ -23,13 +26,19 @@ public class AuthService implements LoginUseCase,
     private final PasswordEncoder passwordEncoder;
     private final TokenGenerator tokenGenerator;
     private final TokenBlacklist tokenBlacklist;
+    private final TransactionRunner transactionRunner;
+    private final PublishDomainEvent publishDomainEvent;
 
-    public AuthService(LoadUser loadUser, SaveUser saveUser, PasswordEncoder passwordEncoder, TokenGenerator tokenGenerator, TokenBlacklist tokenBlacklist) {
+    public AuthService(LoadUser loadUser, SaveUser saveUser, PasswordEncoder passwordEncoder, TokenGenerator tokenGenerator,
+                       TokenBlacklist tokenBlacklist, TransactionRunner transactionRunner,
+                       PublishDomainEvent publishDomainEvent) {
         this.loadUser = loadUser;
         this.saveUser = saveUser;
         this.passwordEncoder = passwordEncoder;
         this.tokenGenerator = tokenGenerator;
         this.tokenBlacklist = tokenBlacklist;
+        this.transactionRunner = transactionRunner;
+        this.publishDomainEvent = publishDomainEvent;
     }
 
     @Override
@@ -83,7 +92,7 @@ public class AuthService implements LoginUseCase,
                 passwordEncoder.hash(storeCommand.rawPassword())
         );
 
-        User savedUser = saveUser.save(newUser);
+        User savedUser = transactionRunner.inTransaction(() -> saveAndPublish(newUser));
         String token = tokenGenerator.generateToken(savedUser);
         return new AuthResult(token, tokenGenerator.getExpirationMillis(), savedUser);
     }
@@ -104,7 +113,13 @@ public class AuthService implements LoginUseCase,
                 passwordEncoder.hash(storeCommand.rawPassword())
         );
 
-        return saveUser.save(newUser);
+        return transactionRunner.inTransaction(() -> saveAndPublish(newUser));
+    }
+
+    private User saveAndPublish(User user) {
+        User saved = saveUser.save(user);
+        publishDomainEvent.publish(new UserRegistered(saved.getId()));
+        return saved;
     }
 
     private StoreCommand normalize(StoreCommand input) {

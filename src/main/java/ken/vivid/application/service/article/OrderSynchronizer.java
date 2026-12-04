@@ -6,9 +6,11 @@ import ken.vivid.application.port.output.order.LoadOrder;
 import ken.vivid.application.port.output.order.SaveOrder;
 import ken.vivid.application.port.output.payment.LoadPayment;
 import ken.vivid.domain.dto.ArticleStatus;
+import ken.vivid.domain.dto.MovementType;
 import ken.vivid.domain.entities.article.Article;
 import ken.vivid.domain.entities.order.Order;
 import ken.vivid.domain.entities.payment.PaymentStatus;
+import ken.vivid.domain.event.OrderStatusChanged;
 import ken.vivid.domain.event.OrderTotalChanged;
 import ken.vivid.domain.exception.InvalidStateTransitionException;
 import ken.vivid.domain.exception.ResourceNotFoundException;
@@ -54,6 +56,7 @@ public class OrderSynchronizer {
         boolean anyArticleStarted = articles.stream()
                 .anyMatch(article -> article.getStatus() != ArticleStatus.PENDING);
         BigDecimal previousTotal = order.getTotalAmount();
+        MovementType.OrderStatus previousStatus = order.getStatus();
         BigDecimal completedPayments = loadPayment.sumAmountByOrderIdAndStatusIn(orderId, COMPLETED_STATUS);
 
         var now = clock.instant();
@@ -64,6 +67,9 @@ public class OrderSynchronizer {
 
         if (previousTotal.compareTo(total) != 0) {
             publishDomainEvent.publish(new OrderTotalChanged(orderId, previousTotal, total, completedPayments));
+        }
+        if (previousStatus != saved.getStatus()) {
+            publishDomainEvent.publish(new OrderStatusChanged(orderId, previousStatus, saved.getStatus()));
         }
         return saved;
     }

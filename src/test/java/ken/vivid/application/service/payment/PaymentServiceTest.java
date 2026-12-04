@@ -7,6 +7,7 @@ import ken.vivid.domain.exception.InvalidStateTransitionException;
 import ken.vivid.domain.exception.ResourceNotFoundException;
 import ken.vivid.application.port.input.payment.recordPayment.RecordPaymentCommand;
 import ken.vivid.application.port.output.TransactionRunner;
+import ken.vivid.application.port.output.event.PublishDomainEvent;
 import ken.vivid.application.port.output.order.LoadOrder;
 import ken.vivid.application.port.output.order.SaveOrder;
 import ken.vivid.application.port.output.payment.LoadPayment;
@@ -53,6 +54,8 @@ class PaymentServiceTest {
     private SavePayment savePayment;
     @Mock
     private LoadOrder loadOrder;
+    @Mock
+    private PublishDomainEvent publishDomainEvent;
     @Mock
     private SaveOrder saveOrder;
 

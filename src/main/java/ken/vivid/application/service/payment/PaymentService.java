@@ -8,6 +8,7 @@ import ken.vivid.application.port.input.payment.*;
 import ken.vivid.application.port.input.payment.recordPayment.RecordPaymentCommand;
 import ken.vivid.application.port.input.payment.recordPayment.RecordPaymentUseCase;
 import ken.vivid.application.port.output.TransactionRunner;
+import ken.vivid.application.port.output.event.PublishDomainEvent;
 import ken.vivid.application.port.output.order.LoadOrder;
 import ken.vivid.application.port.output.order.SaveOrder;
 import ken.vivid.application.port.output.payment.LoadPayment;
@@ -16,6 +17,9 @@ import ken.vivid.domain.dto.MovementType;
 import ken.vivid.domain.entities.order.Order;
 import ken.vivid.domain.entities.payment.Payment;
 import ken.vivid.domain.entities.payment.PaymentStatus;
+import ken.vivid.domain.event.PaymentCompleted;
+import ken.vivid.domain.event.PaymentFailed;
+import ken.vivid.domain.event.PaymentRecorded;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -55,9 +59,12 @@ public class PaymentService implements RecordPaymentUseCase, ConfirmPaymentUseCa
     private final SaveOrder saveOrder;
     private final Clock clock;
     private final TransactionRunner transactionRunner;
+    private final PublishDomainEvent publishDomainEvent;
 
-    public PaymentService(LoadPayment loadPayment, SavePayment savePayment, LoadOrder loadOrder, SaveOrder saveOrder, Clock clock, TransactionRunner transactionRunner) {
+    public PaymentService(LoadPayment loadPayment, SavePayment savePayment, LoadOrder loadOrder, SaveOrder saveOrder,
+                          Clock clock, TransactionRunner transactionRunner, PublishDomainEvent publishDomainEvent) {
         this.transactionRunner = transactionRunner;
+        this.publishDomainEvent = publishDomainEvent;
         this.clock = clock;
         this.loadPayment = loadPayment;
         this.savePayment = savePayment;
@@ -98,7 +105,9 @@ public class PaymentService implements RecordPaymentUseCase, ConfirmPaymentUseCa
             Payment payment = Payment.create(order.getId(), command.paymentMethod(), command.amount(),
                     command.payerPhone(), command.transactionReference(), PaymentStatus.PENDING,
                     null, command.actingUserId(), clock.instant(), clock.instant());
-            return savePayment.save(payment);
+            Payment saved = savePayment.save(payment);
+            publishDomainEvent.publish(new PaymentRecorded(saved.getId()));
+            return saved;
         });
     }
 
@@ -121,6 +130,7 @@ public class PaymentService implements RecordPaymentUseCase, ConfirmPaymentUseCa
             BigDecimal completedTotal = loadPayment.sumAmountByOrderIdAndStatusIn(order.getId(), COMPLETED_STATUS);
             order.applyCompletedPayments(completedTotal, clock.instant());
             saveOrder.save(order);
+            publishDomainEvent.publish(new PaymentCompleted(saved.getId()));
             return saved;
         });
     }
@@ -134,7 +144,11 @@ public class PaymentService implements RecordPaymentUseCase, ConfirmPaymentUseCa
         }
 
         payment.markFailed(clock.instant());
-        return transactionRunner.inTransaction(() -> savePayment.save(payment));
+        return transactionRunner.inTransaction(() -> {
+            Payment saved = savePayment.save(payment);
+            publishDomainEvent.publish(new PaymentFailed(saved.getId()));
+            return saved;
+        });
 
     }
 

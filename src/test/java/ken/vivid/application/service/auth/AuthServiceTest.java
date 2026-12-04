@@ -9,6 +9,9 @@ import ken.vivid.application.port.output.auth.PasswordEncoder;
 import ken.vivid.application.port.output.auth.SaveUser;
 import ken.vivid.application.port.output.auth.TokenBlacklist;
 import ken.vivid.application.port.output.auth.TokenGenerator;
+import ken.vivid.application.port.output.event.PublishDomainEvent;
+import ken.vivid.application.port.output.TransactionRunner;
+import ken.vivid.support.DirectTransactionRunner;
 import ken.vivid.domain.dto.Role;
 import ken.vivid.domain.entities.AuthResult;
 import ken.vivid.domain.entities.User;
@@ -20,6 +23,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.Optional;
@@ -54,6 +58,10 @@ class AuthServiceTest {
     private TokenGenerator tokenGenerator;
     @Mock
     private TokenBlacklist tokenBlacklist;
+    @Mock
+    private PublishDomainEvent publishDomainEvent;
+    @Spy
+    private TransactionRunner transactionRunner = new DirectTransactionRunner();
 
     @InjectMocks
     private AuthService authService;

@@ -220,6 +220,15 @@
         </dependency>
 
         <!-- =====================================================
+             SMS — Twilio REST client (sending SMS notifications).
+             ===================================================== -->
+        <dependency>
+            <groupId>com.twilio.sdk</groupId>
+            <artifactId>twilio</artifactId>
+            <version>10.6.3</version>
+        </dependency>
+
+        <!-- =====================================================
              DOTENV — Automatically loads the .env file at the project
              root into the Spring Environment at startup. Without this
              dependency, the ${VARS} in application.yml are never
